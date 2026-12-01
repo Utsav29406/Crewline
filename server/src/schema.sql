@@ -423,3 +423,21 @@ DO $$ BEGIN
       ALTER COLUMN absent TYPE DOUBLE PRECISION;
   END IF;
 END $$;
+-- Pay details (HR fills them in): shown on payslips, with the bank account masked to its last 4 digits there.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pan TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS uan TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_name TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_ifsc TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pay_mode TEXT NOT NULL DEFAULT 'bank';
+-- A payslip keeps a copy of everything it shows, as it was on the day payroll was generated.
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS tds DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS joined_on DATE;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS location TEXT;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS pan TEXT;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS uan TEXT;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS bank_name TEXT;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS bank_account TEXT;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS bank_ifsc TEXT;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS pay_mode TEXT;
+ALTER TABLE payslips ADD COLUMN IF NOT EXISTS leave_balance JSONB;

@@ -147,6 +147,7 @@ export default function Settings() {
               ['leave_half_day', 'Allow half-day leave', 'People can take the first or second half of a day off (counts as ½ day)'],
               ['comp_off', 'Comp-off for working a day off', 'Working on a Sunday, Saturday off or holiday earns a comp-off leave day'],
               ['payroll_pf', 'Deduct Provident Fund', 'Payroll deducts 12% of basic pay, capped at 1,800 a month'],
+              ['payroll_tds', 'Deduct income tax (TDS)', 'Each payslip deducts monthly income tax under the new tax regime, spread over the financial year (April to March)'],
               ['daily_log_email', 'Email daily attendance log', 'Each person gets their day (check-in, breaks, lunch, check-out, hours) at their work email when they punch out'],
               ['email_notifications', 'Email notifications', 'People also get their own notifications by email: leave decisions, new tasks, attendance fixes, payslips'],
               ['auto_announcements', 'Automatic announcements', 'The notice board wishes people on birthdays and work anniversaries, welcomes new joiners and reminds everyone of holidays'],

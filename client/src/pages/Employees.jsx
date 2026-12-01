@@ -7,7 +7,7 @@ import Documents from '../components/Documents.jsx';
 import { Badge, Field, Modal, PageHead, Who } from '../components/ui.jsx';
 import { fmtDate, fmtMoney } from '../format.js';
 
-const EMPTY = { emp_code: '', name: '', email: '', role: 'employee', department_id: '', geofence_id: '', designation: '', phone: '', joined_on: '', birth_date: '', salary: '', status: 'active', reports_to: '', password: '' };
+const EMPTY = { emp_code: '', name: '', email: '', role: 'employee', department_id: '', geofence_id: '', designation: '', phone: '', joined_on: '', birth_date: '', salary: '', status: 'active', reports_to: '', password: '', pan: '', uan: '', bank_name: '', bank_account: '', bank_ifsc: '', pay_mode: 'bank' };
 
 function EmployeeForm({ initial, departments, geofences, onClose, onSaved }) {
   const { user, toast } = useApp();
@@ -96,6 +96,21 @@ function EmployeeForm({ initial, departments, geofences, onClose, onSaved }) {
             <input className="input" type="password" value={form.password} onChange={set('password')} placeholder="Default: welcome123" />
           </Field>
         )}
+      </div>
+      <h3 className="form-section">Pay details <span className="small muted">shown on payslips; the account number only by its last 4 digits</span></h3>
+      <div className="form-grid">
+        <Field label="PAN"><input className="input" value={form.pan || ''} onChange={set('pan')} placeholder="ABCDE1234F" maxLength={10} autoComplete="off" style={{ textTransform: 'uppercase' }} /></Field>
+        <Field label="UAN (PF account)"><input className="input" value={form.uan || ''} onChange={set('uan')} placeholder="12 digits" inputMode="numeric" maxLength={14} autoComplete="off" /></Field>
+        <Field label="Bank name"><input className="input" value={form.bank_name || ''} onChange={set('bank_name')} placeholder="e.g. HDFC Bank" maxLength={80} autoComplete="off" /></Field>
+        <Field label="Account number"><input className="input" value={form.bank_account || ''} onChange={set('bank_account')} inputMode="numeric" maxLength={22} autoComplete="off" /></Field>
+        <Field label="IFSC"><input className="input" value={form.bank_ifsc || ''} onChange={set('bank_ifsc')} placeholder="HDFC0001234" maxLength={11} autoComplete="off" style={{ textTransform: 'uppercase' }} /></Field>
+        <Field label="Payment mode">
+          <select className="input" value={form.pay_mode || 'bank'} onChange={set('pay_mode')}>
+            <option value="bank">Bank transfer</option>
+            <option value="cash">Cash</option>
+            <option value="cheque">Cheque</option>
+          </select>
+        </Field>
       </div>
       {!editing && invite && (
         <p className="small muted" style={{ margin: '12px 0 0' }}>

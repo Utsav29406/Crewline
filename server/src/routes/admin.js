@@ -198,6 +198,7 @@ function settingError(key, value) {
     case 'require_face':
     case 'require_geofence':
     case 'payroll_pf':
+    case 'payroll_tds':
     case 'daily_log_email':
     case 'tracker_prompt':
     case 'auto_announcements':

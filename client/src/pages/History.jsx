@@ -7,7 +7,7 @@ import { fmtDate, fmtTime } from '../format.js';
 const AREAS = [['', 'Everything'], ['employee', 'People'], ['attendance', 'Attendance'], ['leave', 'Leave'], ['payroll', 'Payroll'], ['settings', 'Settings'], ['org', 'Offices & holidays']];
 const FIELD = {
   reports_to_name: 'Reports to', joined_on: 'Joining date', birth_date: 'Birthday', emp_code: 'Employee code', geofence: 'Work location',
-  check_in: 'Check-in', check_out: 'Check-out', other_deduction: 'Other deduction', radius_m: 'Radius (m)', company_name: 'Company name',
+  check_in: 'Check-in', check_out: 'Check-out', other_deduction: 'Other deduction', pan: 'PAN', uan: 'UAN', bank_name: 'Bank', bank_account: 'Bank account', bank_ifsc: 'IFSC', pay_mode: 'Payment mode', radius_m: 'Radius (m)', company_name: 'Company name',
 };
 const label = (k) => FIELD[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 const SWITCHES = new Set(['require_face', 'require_geofence', 'payroll_pf', 'daily_log_email', 'email_notifications', 'tracker_prompt', 'leave_half_day', 'comp_off']);

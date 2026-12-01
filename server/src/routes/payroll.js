@@ -3,7 +3,8 @@ import db, { tx, getSettings, isUniqueViolation } from '../db.js';
 import { requireRole, isManager } from '../auth.js';
 import { emit } from '../events.js';
 import { clock } from '../utils.js';
-import { monthlySummary, computePayslip } from '../payroll.js';
+import { monthlySummary, computePayslip, taxSoFar, tdsFor } from '../payroll.js';
+import { leaveBalance } from '../leavePolicy.js';
 import { emailPayslips } from '../payslipEmail.js';
 import { payslipFileName, payslipPdf } from '../payslipPdf.js';
 import { audit } from '../audit.js';
@@ -15,7 +16,8 @@ const monthLabel = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-G
 
 const PAYSLIP_COLS = [
   'monthly_salary', 'working_days', 'payable_days', 'present', 'late', 'half_days', 'paid_leave', 'unpaid_leave', 'absent', 'hours',
-  'basic', 'hra', 'special', 'gross', 'lop', 'bonus', 'pf', 'pt', 'other_deduction', 'adjustment_note', 'net',
+  'basic', 'hra', 'special', 'gross', 'lop', 'bonus', 'pf', 'pt', 'other_deduction', 'tds', 'adjustment_note', 'net',
+  'joined_on', 'location', 'pan', 'uan', 'bank_name', 'bank_account', 'bank_ifsc', 'pay_mode', 'leave_balance',
 ];
 
 const RUN_SQL = `
@@ -59,6 +61,15 @@ router.post('/runs', manager, async (req, res) => {
   summary.rows = summary.rows.filter((r) => Number(r.salary) > 0);
   if (!summary.rows.length) return res.status(400).json({ error: 'No active employees with a salary for this month. Set salaries in Employees.' });
   const now = clock(req.user.timezone).dateTime;
+  // Read before the transaction: tax already paid this financial year, and each person's leave left.
+  const soFar = await taxSoFar(cid, month);
+  const balances = {};
+  const [y, m] = month.split('-').map(Number);
+  const monthEnd = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`; // leave left at the month's end
+  for (const row of summary.rows) {
+    const b = await leaveBalance(req.user, row.id, y, { settings, until: monthEnd });
+    balances[row.id] = b.map((x) => ({ type: x.type, remaining: x.remaining }));
+  }
 
   let runId;
   try {
@@ -81,7 +92,9 @@ router.post('/runs', manager, async (req, res) => {
         )).id;
       }
       for (const row of summary.rows) {
-        const slip = computePayslip(row, summary.workingDays, settings, kept[row.id]);
+        const base = computePayslip(row, summary.workingDays, settings, kept[row.id]);
+        const tds = tdsFor({ month, settings, soFar: soFar[row.id], thisMonth: base.gross + base.bonus, monthlySalary: Number(row.salary) || 0, hasPan: Boolean(row.pan) });
+        const slip = computePayslip(row, summary.workingDays, settings, kept[row.id], { tds, leaveBalance: balances[row.id] });
         const cols = ['company_id', 'run_id', 'user_id', 'emp_code', 'name', 'department', 'designation', ...PAYSLIP_COLS];
         const vals = [cid, id, row.id, row.emp_code, row.name, row.department, row.designation, ...PAYSLIP_COLS.map((c) => slip[c])];
         await t.run(`INSERT INTO payslips (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`, vals);
@@ -102,7 +115,7 @@ router.post('/runs', manager, async (req, res) => {
 /** Bonus / extra deduction on one payslip while the run is still a draft. */
 router.put('/payslips/:id', manager, async (req, res) => {
   const slip = await db.get(
-    `SELECT s.*, r.status, r.working_days AS run_days FROM payslips s JOIN payroll_runs r ON r.id = s.run_id
+    `SELECT s.*, r.status, r.month AS run_month, r.working_days AS run_days FROM payslips s JOIN payroll_runs r ON r.id = s.run_id
      WHERE s.id = ? AND s.company_id = ?`,
     [Number(req.params.id), req.user.company_id]
   );
@@ -113,12 +126,16 @@ router.put('/payslips/:id', manager, async (req, res) => {
   const bonus = amount(req.body?.bonus);
   const other = amount(req.body?.other_deduction);
   const note = String(req.body?.adjustment_note || '').slice(0, 200) || null;
-  const net = Math.max(slip.gross + bonus - slip.pf - slip.pt - other, 0);
+  // A bonus is income too, so TDS is worked out again with it.
+  const settings = await getSettings(req.user.company_id);
+  const soFar = slip.user_id ? (await taxSoFar(req.user.company_id, slip.run_month, [slip.user_id]))[slip.user_id] : null;
+  const tds = tdsFor({ month: slip.run_month, settings, soFar, thisMonth: slip.gross + bonus, monthlySalary: slip.monthly_salary, hasPan: Boolean(slip.pan) });
+  const net = Math.max(slip.gross + bonus - slip.pf - slip.pt - tds - other, 0);
   // The draft check is repeated in the UPDATE so an edit can't land on a run published in the meantime.
   const updated = await db.get(
-    `UPDATE payslips SET bonus = ?, other_deduction = ?, adjustment_note = ?, net = ? WHERE id = ?
+    `UPDATE payslips SET bonus = ?, other_deduction = ?, adjustment_note = ?, tds = ?, net = ? WHERE id = ?
      AND EXISTS (SELECT 1 FROM payroll_runs r WHERE r.id = payslips.run_id AND r.status = 'draft') RETURNING *`,
-    [bonus, other, note, net, slip.id]
+    [bonus, other, note, tds, net, slip.id]
   );
   if (!updated) return res.status(409).json({ error: 'This payroll has already been sent' });
   await changed(req, slip.run_id);

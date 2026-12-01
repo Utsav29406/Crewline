@@ -51,6 +51,24 @@ export function money(currency) {
 export const monthLabel = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dateLabel = (d) => (d ? new Date(String(d).replace(' ', 'T')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
+/** "2026-11" → "1 Nov – 30 Nov 2026". */
+export function payPeriod(month) {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const mon = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  return `1 ${mon} – ${last} ${mon} ${y}`;
+}
+export const payModeLabel = (mode) => ({ bank: 'Bank transfer', cash: 'Cash', cheque: 'Cheque' })[mode || 'bank'] || 'Bank transfer';
+/** Bank name and only the last 4 digits of the account. */
+export const bankLabel = (slip) => (slip.bank_account ? `${slip.bank_name ? `${slip.bank_name} ` : ''}••••${slip.bank_account}` : '—');
+const LEAVE_NAMES = { casual: 'Casual', sick: 'Sick', earned: 'Earned', comp_off: 'Comp-off' };
+/** "Casual 8 · Sick 6 · Earned 15". */
+export function leaveLabel(balance) {
+  const list = typeof balance === 'string' ? JSON.parse(balance) : balance;
+  if (!Array.isArray(list) || !list.length) return '';
+  return list.map((b) => `${LEAVE_NAMES[b.type] || b.type} ${Number(b.remaining)}`).join('  ·  ');
+}
+
 /** A PNG/JPEG data URL → Buffer (PDFKit can't draw SVG or WebP, so those are left out). */
 function logoBuffer(logo) {
   const m = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(String(logo || ''));
@@ -91,26 +109,38 @@ export function payslipPdf(slip, company) {
   doc.moveTo(L, y).lineTo(R, y).lineWidth(1.5).strokeColor(INK).stroke();
   y += 16;
 
-  // Employee details: 4 columns.
-  const info = [
+  // Details in three labelled groups, 4 columns each.
+  const section = (title, cells) => {
+    doc.font('b').fontSize(8).fillColor(ACCENT).text(title.toUpperCase(), L, y, { characterSpacing: 0.8 });
+    y += 15;
+    const colW = W / 4;
+    cells.forEach(([k, v], i) => {
+      const x = L + (i % 4) * colW, yy = y + Math.floor(i / 4) * 32;
+      doc.font('b').fontSize(7).fillColor(MUTED).text(k.toUpperCase(), x, yy, { width: colW - 10, characterSpacing: 0.5 });
+      doc.font('b').fontSize(10).fillColor(INK).text(String(v ?? '—'), x, yy + 11, { width: colW - 10, lineBreak: false, ellipsis: true });
+    });
+    y += Math.ceil(cells.length / 4) * 32 + 6;
+  };
+  section('Employee', [
     ['Employee', slip.name], ['Employee code', slip.emp_code || '—'], ['Department', slip.department || '—'], ['Designation', slip.designation || '—'],
-    ['Working days', slip.working_days], ['Payable days', slip.payable_days], ['Present', slip.present], ['Paid leave', slip.paid_leave],
-    ['Unpaid leave', slip.unpaid_leave], ['Absent', slip.absent], ['Hours worked', slip.hours], ['Monthly salary', fmt(slip.monthly_salary)],
-  ];
-  const colW = W / 4;
-  info.forEach(([k, v], i) => {
-    const x = L + (i % 4) * colW, yy = y + Math.floor(i / 4) * 38;
-    doc.font('b').fontSize(7.5).fillColor(MUTED).text(k.toUpperCase(), x, yy, { width: colW - 10, characterSpacing: 0.5 });
-    doc.font('b').fontSize(10.5).fillColor(INK).text(String(v ?? '—'), x, yy + 12, { width: colW - 10, lineBreak: false, ellipsis: true });
-  });
-  y += 3 * 38 + 4;
+    ['Date of joining', slip.joined_on ? dateLabel(slip.joined_on) : '—'], ['Work location', slip.location || '—'], ['PAN', slip.pan || '—'], ['UAN', slip.uan || '—'],
+  ]);
+  section('Payment', [
+    ['Pay period', payPeriod(slip.month)], ['Pay date', slip.published_at ? dateLabel(slip.published_at) : 'Not paid yet'],
+    ['Payment mode', payModeLabel(slip.pay_mode)], ['Monthly salary', fmt(slip.monthly_salary)],
+    ['Bank account', bankLabel(slip)], ['IFSC', slip.bank_ifsc || '—'],
+  ]);
+  section('Attendance', [
+    ['Working days', slip.working_days], ['Payable days', slip.payable_days], ['Present', slip.present], ['Late', slip.late ?? 0],
+    ['Half days', slip.half_days ?? 0], ['Paid leave', slip.paid_leave], ['Unpaid leave', slip.unpaid_leave], ['Absent', slip.absent],
+  ]);
   doc.moveTo(L, y).lineTo(R, y).lineWidth(0.75).strokeColor(LINE).stroke();
-  y += 18;
+  y += 16;
 
   // Earnings and deductions side by side.
-  const earnings = [['Basic', slip.basic, true], ['House Rent Allowance', slip.hra, true], ['Special Allowance', slip.special, true], ['Bonus', slip.bonus]]
+  const earnings = [['Salary', slip.gross, true], ['Bonus', slip.bonus]]
     .filter(([, v, always]) => always || v);
-  const deductions = [['Provident Fund (PF)', slip.pf, true], ['Professional Tax', slip.pt, true], ['Other deductions', slip.other_deduction]]
+  const deductions = [['Provident Fund (PF)', slip.pf, true], ['Professional Tax', slip.pt, true], ['Income tax (TDS)', slip.tds || 0, true], ['Other deductions', slip.other_deduction]]
     .filter(([, v, always]) => always || v);
   const gap = 24, tW = (W - gap) / 2;
   const table = (x, title, rows, totalLabel, total) => {
@@ -133,7 +163,7 @@ export function payslipPdf(slip, company) {
     } };
   };
   const e = table(L, 'Earnings', earnings, 'Total earnings', slip.gross + slip.bonus);
-  const d = table(L + tW + gap, 'Deductions', deductions, 'Total deductions', slip.pf + slip.pt + slip.other_deduction);
+  const d = table(L + tW + gap, 'Deductions', deductions, 'Total deductions', slip.pf + slip.pt + (slip.tds || 0) + slip.other_deduction);
   const totalsY = Math.max(e.ty, d.ty) + 4; // totals line up across both columns
   e.draw(totalsY);
   d.draw(totalsY);
@@ -150,7 +180,14 @@ export function payslipPdf(slip, company) {
   const words = `${slip.currency === 'INR' ? 'Rupees' : slip.currency} ${amountInWords(slip.net, slip.currency)} only`;
   doc.font('r').fontSize(9.5).fillColor(INK).text(words, L + 18, y + 30, { width: W - 200 });
   doc.font('b').fontSize(22).fillColor(INK).text(fmt(slip.net), R - 200, y + 18, { width: 182, align: 'right' });
-  y += 84;
+  y += 78;
+
+  const leave = leaveLabel(slip.leave_balance);
+  if (leave) {
+    doc.font('b').fontSize(8).fillColor(MUTED).text('LEAVE LEFT', L, y, { characterSpacing: 0.8, continued: true })
+      .font('r').fontSize(9.5).fillColor(INK).text(`    ${leave}`);
+    y = doc.y + 12;
+  }
 
   const foot = [
     slip.lop > 0 ? `Loss of pay for unpaid / absent days: ${fmt(slip.lop)} (already reflected in earnings).` : '',

@@ -110,6 +110,9 @@ export default function Profile() {
   const info = [
     ['Employee code', user.emp_code], ['Email', user.email], ['Phone', user.phone], ['Department', user.department],
     ['Designation', user.designation], ['Work location', user.geofence || 'Any active geofence'], ['Joined', fmtDate(user.joined_on)],
+    ['PAN', user.pan], ['UAN', user.uan],
+    ['Bank account', user.bank_account ? `${user.bank_name ? `${user.bank_name} ` : ''}••••${String(user.bank_account).slice(-4)}` : null],
+    ['IFSC', user.bank_ifsc],
   ];
 
   return (

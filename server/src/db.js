@@ -67,6 +67,7 @@ export const DEFAULT_SETTINGS = {
   currency: 'INR',
   payroll_pf: '1', // deduct employee PF: 12% of basic, capped at 1,800
   payroll_pt: '200', // monthly professional tax (0 to disable)
+  payroll_tds: '1', // '1' = deduct income tax (TDS) each month under the new tax regime
   saturdays_off: '', // e.g. '2,4' = 2nd and 4th Saturdays off (Sundays are always off)
   daily_log_email: '0', // '1' = email each person their day's attendance log on punch-out
   auto_announcements: '1', // '1' = the notice board also posts birthdays, work anniversaries, new joiners and holidays

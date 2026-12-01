@@ -13,7 +13,7 @@ function AdjustModal({ slip, currency, onClose, onSaved }) {
   const [form, setForm] = useState({ bonus: slip.bonus || '', other_deduction: slip.other_deduction || '', adjustment_note: slip.adjustment_note || '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const net = Math.max(slip.gross + (Number(form.bonus) || 0) - slip.pf - slip.pt - (Number(form.other_deduction) || 0), 0);
+  const net = Math.max(slip.gross + (Number(form.bonus) || 0) - slip.pf - slip.pt - (slip.tds || 0) - (Number(form.other_deduction) || 0), 0);
   const save = async () => {
     setBusy(true);
     try {
@@ -35,7 +35,8 @@ function AdjustModal({ slip, currency, onClose, onSaved }) {
       </div>
       <div className="check-item" style={{ marginTop: 18 }}>
         <div style={{ flex: 1 }}>
-          <div className="small muted">Gross {fmtCurrency(slip.gross, currency)} − PF {fmtCurrency(slip.pf, currency)} − PT {fmtCurrency(slip.pt, currency)}</div>
+          <div className="small muted">Gross {fmtCurrency(slip.gross, currency)} − PF {fmtCurrency(slip.pf, currency)} − PT {fmtCurrency(slip.pt, currency)} − TDS {fmtCurrency(slip.tds || 0, currency)}</div>
+          <div className="small muted">A bonus can change TDS: it's worked out again when you save.</div>
           <b>New net pay</b>
         </div>
         <span className="stat-value">{fmtCurrency(net, currency)}</span>
@@ -211,7 +212,7 @@ export default function Payroll() {
                           <td className="num">{p.payable_days} / {p.working_days}</td>
                           <td className="num">{fmtCurrency(p.gross, currency)}</td>
                           <td className="num">{p.bonus ? fmtCurrency(p.bonus, currency) : '—'}</td>
-                          <td className="num">{fmtCurrency(p.pf + p.pt + p.other_deduction, currency)}</td>
+                          <td className="num">{fmtCurrency(p.pf + p.pt + (p.tds || 0) + p.other_deduction, currency)}</td>
                           <td className="num"><b>{fmtCurrency(p.net, currency)}</b></td>
                           {!isDraft && (
                             <td title={p.email_error || ''}>

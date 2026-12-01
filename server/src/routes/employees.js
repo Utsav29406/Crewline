@@ -45,7 +45,27 @@ router.get('/:id', async (req, res) => {
   res.json(emp);
 });
 
-const FIELDS = ['emp_code', 'name', 'email', 'role', 'department_id', 'geofence_id', 'designation', 'phone', 'joined_on', 'salary', 'status', 'reports_to', 'birth_date'];
+const FIELDS = ['emp_code', 'name', 'email', 'role', 'department_id', 'geofence_id', 'designation', 'phone', 'joined_on', 'salary', 'status', 'reports_to', 'birth_date',
+  'pan', 'uan', 'bank_name', 'bank_account', 'bank_ifsc', 'pay_mode'];
+
+/** Pay details are tidied (spaces out, capitals where the format uses them) and must be in their official format. */
+const PAY_FORMATS = {
+  pan: [/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN must look like ABCDE1234F'],
+  uan: [/^\d{12}$/, 'UAN must be 12 digits'],
+  bank_account: [/^\d{9,18}$/, 'Bank account number must be 9 to 18 digits'],
+  bank_ifsc: [/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC must look like HDFC0001234'],
+};
+function payDetailsError(data) {
+  for (const k of ['pan', 'uan', 'bank_account', 'bank_ifsc']) {
+    if (data[k] == null) continue;
+    data[k] = String(data[k]).replace(/\s+/g, '').toUpperCase() || null;
+    if (data[k] && !PAY_FORMATS[k][0].test(data[k])) return PAY_FORMATS[k][1];
+  }
+  if (data.bank_name != null) data.bank_name = String(data.bank_name).trim().slice(0, 80) || null;
+  if (data.pay_mode === null) data.pay_mode = 'bank';
+  if (data.pay_mode !== undefined && !['bank', 'cash', 'cheque'].includes(data.pay_mode)) return 'Payment mode must be bank transfer, cash or cheque';
+  return null;
+}
 
 function pickFields(body) {
   const out = {};
@@ -73,7 +93,10 @@ async function reportingLoop(id, seniorId) {
 }
 
 // What the activity history compares on an edit (names, not ids, so it reads well).
-const AUDITED = ['name', 'email', 'emp_code', 'role', 'status', 'salary', 'department', 'designation', 'geofence', 'reports_to_name', 'phone', 'joined_on', 'birth_date'];
+const AUDITED = ['name', 'email', 'emp_code', 'role', 'status', 'salary', 'department', 'designation', 'geofence', 'reports_to_name', 'phone', 'joined_on', 'birth_date',
+  'pan', 'uan', 'bank_name', 'bank_account', 'bank_ifsc', 'pay_mode'];
+// The history shows a bank account by its last 4 digits only.
+const maskAccount = (p) => (p ? { ...p, bank_account: p.bank_account ? `••••${String(p.bank_account).slice(-4)}` : null } : p);
 const who = (p) => ({ id: p.id, name: p.name });
 
 const NEEDS_ADMIN = { error: 'The company needs at least one active admin' };
@@ -101,6 +124,8 @@ const SHORT_PASSWORD = { error: 'Passwords must be at least 8 characters' };
 router.post('/', requireRole('admin', 'hr'), async (req, res) => {
   const data = pickFields(req.body || {});
   if (!data.name || !data.email) return res.status(400).json({ error: 'Name and email are required' });
+  const payError = payDetailsError(data);
+  if (payError) return res.status(400).json({ error: payError });
   if (!EMAIL_RE.test(data.email)) return res.status(400).json(BAD_EMAIL);
   if (data.status && !['active', 'inactive'].includes(data.status)) return res.status(400).json(BAD_STATUS);
   if (data.role === 'admin' && req.user.role !== 'admin') return res.status(403).json({ error: 'Only admins can create admins' });
@@ -146,6 +171,8 @@ router.put('/:id', requireRole('admin', 'hr'), async (req, res) => {
   if (!target) return res.status(404).json({ error: 'Employee not found' });
   const before = await getProfile(id, req.user.company_id);
   const data = pickFields(req.body || {});
+  const payError = payDetailsError(data);
+  if (payError) return res.status(400).json({ error: payError });
   if (data.status && !['active', 'inactive'].includes(data.status)) return res.status(400).json(BAD_STATUS);
   if (target.status === 'pending' && data.status) return res.status(400).json({ error: 'Approve or reject this sign-up first' });
   if (data.email === null || (data.email !== undefined && !EMAIL_RE.test(data.email))) return res.status(400).json(BAD_EMAIL);
@@ -199,10 +226,10 @@ router.put('/:id', requireRole('admin', 'hr'), async (req, res) => {
   }
   await changed(req, id);
   const after = await getProfile(id, req.user.company_id);
-  const changes = diff(before, after, AUDITED);
+  const changes = diff(maskAccount(before), maskAccount(after), AUDITED);
   if (req.body.password) changes.password = ['—', 'reset by HR'];
   if (Object.keys(changes).length) {
-    const what = Object.keys(changes).map((k) => ({ reports_to_name: 'reports to', joined_on: 'joining date', birth_date: 'birthday', emp_code: 'employee code', geofence: 'work location' })[k] || k);
+    const what = Object.keys(changes).map((k) => ({ reports_to_name: 'reports to', joined_on: 'joining date', birth_date: 'birthday', emp_code: 'employee code', geofence: 'work location', pan: 'PAN', uan: 'UAN', bank_name: 'bank', bank_account: 'bank account', bank_ifsc: 'IFSC', pay_mode: 'payment mode' })[k] || k);
     await audit(req, { area: 'employee', action: `changed ${what.join(', ')}`, target: who(after), changes });
   }
   res.json(after);

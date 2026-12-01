@@ -266,6 +266,8 @@ h3 { font-size: 15px; font-weight: 700; }
 textarea.input { resize: vertical; min-height: 84px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .form-grid .full { grid-column: 1 / -1; }
+.form-section { margin: 24px 0 12px; font-size: 15px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.form-section .small { font-weight: 500; }
 
 .switch { position: relative; width: 52px; height: 30px; border-radius: 99px; box-shadow: var(--inset); cursor: pointer; border: 0; background: var(--surface); flex-shrink: 0; }
 .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-raised); box-shadow: var(--soft-sm); transition: all 0.2s; }
@@ -449,6 +451,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .payslip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; padding: 18px 0; border-bottom: 1px solid #e3e6ee; }
 .payslip-grid .k { font-size: 11.5px; color: #6b7288; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
 .payslip-grid .v { font-weight: 700; }
+.payslip-section-title { padding-top: 16px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #4f46e5; }
+.payslip-section .payslip-grid { padding: 10px 0 16px; }
+.payslip-leave { margin-top: 14px; font-size: 13px; }
+.payslip-leave b { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6b7288; margin-right: 10px; }
 .payslip-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 18px 0; align-items: start; }
 .payslip table { border-spacing: 0; }
 .payslip th { padding: 8px 0; color: #6b7288; border-bottom: 1px solid #e3e6ee; }

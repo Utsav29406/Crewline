@@ -61,10 +61,10 @@ async function compOff(user, userId, s, runner, today) {
 }
 
 /**
- * Balances for one person in `year`. `runner` lets a transaction read through its own connection (asking the
+ * Balances for one person in `year` (counting leave that starts on or before `until`, when given). `runner` lets a transaction read through its own connection (asking the
  * pool for a second one could deadlock).
  */
-export async function leaveBalance(user, userId, year, { runner = db, settings } = {}) {
+export async function leaveBalance(user, userId, year, { runner = db, settings, until = null } = {}) {
   const s = settings || await getSettings(user.company_id);
   const person = await runner.get('SELECT joined_on::text AS joined_on FROM users WHERE id = ?', [userId]);
   const joinedYear = person?.joined_on ? Number(person.joined_on.slice(0, 4)) : year;
@@ -74,9 +74,9 @@ export async function leaveBalance(user, userId, year, { runner = db, settings }
             COALESCE(SUM(days) FILTER (WHERE status = 'approved'), 0) AS used,
             COALESCE(SUM(days) FILTER (WHERE status = 'pending'), 0) AS pending
      FROM leaves WHERE user_id = ? AND company_id = ? AND status IN ('approved', 'pending') AND type = ANY(?::text[])
-       AND start_date >= make_date(?, 1, 1) AND start_date < make_date(?, 1, 1)
+       AND start_date >= make_date(?, 1, 1) AND start_date < make_date(?, 1, 1) AND start_date <= ?::date
      GROUP BY 1, 2`,
-    [userId, user.company_id, PAID_TYPES, firstYear, year + 1]
+    [userId, user.company_id, PAID_TYPES, firstYear, year + 1, until || '9999-12-31']
   );
   const at = (y, type) => rows.find((r) => r.y === y && r.type === type) || { used: 0, pending: 0 };
 
@@ -91,7 +91,8 @@ export async function leaveBalance(user, userId, year, { runner = db, settings }
     return { type, quota, carried, used: Number(used), pending: Number(pending), remaining: quota + carried - Number(used) };
   });
   if (s.comp_off === '1') {
-    const c = await compOff(user, userId, s, runner, clock(user.timezone).date);
+    const today = clock(user.timezone).date;
+    const c = await compOff(user, userId, s, runner, until && until < today ? until : today);
     // "quota" = everything earned that is still in play (used, requested or available), for the "x of y" display.
     out.push({ ...c, quota: c.remaining + c.used, carried: 0 });
   }

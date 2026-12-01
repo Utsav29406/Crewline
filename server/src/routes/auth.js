@@ -10,6 +10,7 @@ const router = Router();
 
 export const PROFILE_SQL = `
   SELECT u.id, u.company_id, u.emp_code, u.name, u.email, u.role, u.designation, u.phone, u.joined_on, u.salary,
+         u.pan, u.uan, u.bank_name, u.bank_account, u.bank_ifsc, u.pay_mode,
          u.status, u.birth_date, u.two_step, u.invited_at, (u.password_hash NOT LIKE '!google-only:%') AS has_password, u.department_id, u.geofence_id, d.name AS department, g.name AS geofence,
          u.reports_to, r.name AS reports_to_name,
          (SELECT COUNT(*) FROM users j WHERE j.reports_to = u.id AND j.status = 'active')::int AS juniors,

@@ -1,5 +1,6 @@
 import db, { getSettings } from './db.js';
 import { addDays, isWeeklyOff, parseSaturdaysOff } from './utils.js';
+import { financialYear, monthlyTds } from './incomeTax.js';
 
 /**
  * Attendance + leave summary for every active employee in a month — the basis of both
@@ -14,8 +15,10 @@ export async function monthlySummary(companyId, month) {
   const [holidayRows, employees, attRows, leaveRows, settings] = await Promise.all([
     db.all('SELECT date FROM holidays WHERE company_id = ? AND date BETWEEN ? AND ?', [companyId, monthStart, monthEnd]),
     db.all(
-      `SELECT u.id, u.emp_code, u.name, u.salary, u.designation, u.joined_on, d.name AS department FROM users u
+      `SELECT u.id, u.emp_code, u.name, u.salary, u.designation, u.joined_on, d.name AS department,
+              u.pan, u.uan, u.bank_name, u.bank_account, u.bank_ifsc, u.pay_mode, g.name AS location FROM users u
        LEFT JOIN departments d ON d.id = u.department_id
+       LEFT JOIN geofences g ON g.id = u.geofence_id
        WHERE u.company_id = ? AND (u.joined_on IS NULL OR u.joined_on <= ?)
          AND (u.status = 'active'
               -- someone who left mid-month still gets paid for the days they worked
@@ -112,7 +115,7 @@ const PF_CAP = 1800;
  * Salary structure: Basic 50% / HRA 20% / Special allowance 30% of the monthly salary,
  * each pro-rated by payable days. Unpaid and absent days show up as loss of pay (LOP).
  */
-export function computePayslip(row, workingDays, settings, adjustments = {}) {
+export function computePayslip(row, workingDays, settings, adjustments = {}, { tds = 0, leaveBalance = null } = {}) {
   const salary = Number(row.salary) || 0;
   const ratio = workingDays ? Math.min(row.payable_days / workingDays, 1) : 0;
   const basicFull = Math.round(salary * 0.5);
@@ -136,7 +139,38 @@ export function computePayslip(row, workingDays, settings, adjustments = {}) {
     lop: salary - gross,
     bonus, pf, pt,
     other_deduction: otherDeduction,
+    tds,
     adjustment_note: adjustments.adjustment_note ?? null,
-    net: Math.max(gross + bonus - pf - pt - otherDeduction, 0),
+    net: Math.max(gross + bonus - pf - pt - tds - otherDeduction, 0),
+    // Copies of the employee's details as they are today, so the payslip never changes afterwards.
+    joined_on: row.joined_on || null,
+    location: row.location || null,
+    pan: row.pan || null,
+    uan: row.uan || null,
+    bank_name: row.bank_name || null,
+    bank_account: row.bank_account ? String(row.bank_account).slice(-4) : null, // last 4 digits only
+    bank_ifsc: row.bank_ifsc || null,
+    pay_mode: row.pay_mode || 'bank',
+    leave_balance: leaveBalance ? JSON.stringify(leaveBalance) : null,
   };
+}
+
+/** Pay and TDS already on this financial year's sent payslips, before `month`, per employee. */
+export async function taxSoFar(companyId, month, userIds = null) {
+  const { start } = financialYear(month);
+  const rows = await db.all(
+    `SELECT s.user_id, COALESCE(SUM(s.gross + s.bonus), 0) AS income, COALESCE(SUM(s.tds), 0) AS tds
+     FROM payslips s JOIN payroll_runs r ON r.id = s.run_id
+     WHERE r.company_id = ? AND r.status = 'published' AND r.month >= ? AND r.month < ?
+       ${userIds ? 'AND s.user_id = ANY(?::int[])' : ''}
+     GROUP BY s.user_id`,
+    userIds ? [companyId, start, month, userIds] : [companyId, start, month]
+  );
+  return Object.fromEntries(rows.map((r) => [r.user_id, { income: Number(r.income), tds: Number(r.tds) }]));
+}
+
+/** This month's TDS for one payslip (0 when the company has TDS turned off). */
+export function tdsFor({ month, settings, soFar, thisMonth, monthlySalary, hasPan }) {
+  if (settings.payroll_tds === '0') return 0;
+  return monthlyTds({ month, incomeSoFar: soFar?.income || 0, tdsSoFar: soFar?.tds || 0, thisMonth, monthlySalary, hasPan });
 }

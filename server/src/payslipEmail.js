@@ -28,7 +28,7 @@ export function payslipEmail(slip, run, company, { logoUrl = null } = {}) {
   const month = monthLabel(run.month);
   const first = slip.name.split(' ')[0];
   const totalEarnings = slip.gross + slip.bonus;
-  const totalDeductions = slip.pf + slip.pt + slip.other_deduction;
+  const totalDeductions = slip.pf + slip.pt + (slip.tds || 0) + slip.other_deduction;
   const words = `${run.currency === 'INR' ? 'Rupees' : run.currency} ${amountInWords(slip.net, run.currency)} only`;
   const days = `${slip.payable_days} of ${slip.working_days}`;
   const link = `${APP_URL}/payslips`;
