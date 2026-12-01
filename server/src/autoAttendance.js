@@ -129,7 +129,8 @@ async function checkOut(company) {
     const hasBreaks = await db.get('SELECT 1 FROM breaks WHERE attendance_id = ?', [a.id]);
     // Half days leave around lunch, so only for people who haven't taken a break yet.
     const halfDay = !hasBreaks && Math.random() < 0.04;
-    let minute = halfDay ? rand(13 * 60 + 20, 14 * 60 + 10) : rand(end - 15, end + 55);
+    // People leave a few minutes after the shift ends (6:32–6:55 pm for a 6:30 end), never before it.
+    let minute = halfDay ? rand(13 * 60 + 20, 14 * 60 + 10) : rand(end + 2, end + 25);
     minute = Math.max(Math.min(minute, now.minutes - rand(0, 4)), inMinute + 30);
     // Never before a break that was already taken or started, never in the future, never past the day's end.
     if (a.last_break) minute = Math.max(minute, minutesOf(a.last_break.slice(11, 16)) + 3);
