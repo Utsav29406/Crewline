@@ -151,11 +151,17 @@ export default function Layout() {
   };
 
   useTableCardLabels();
+  // The frame slides in once when the app opens (after sign-in or a reload); the class goes so it never replays.
+  const [entering, setEntering] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setEntering(false), 900);
+    return () => clearTimeout(t);
+  }, []);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className="shell">
+    <div className={`shell${entering ? ' shell-enter' : ''}`}>
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <Link to="/" className="brand" onClick={goHome} title="Home" aria-label="Crewline home">
           <Logo />

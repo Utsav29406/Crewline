@@ -785,3 +785,31 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; curso
   .history-item { grid-template-columns: minmax(0, 1fr) auto; }
   .history-when { grid-column: 1 / -1; }
 }
+
+/* Signing in: the frame comes in once (Layout adds .shell-enter for a moment), then each page's blocks rise in turn.
+   Pages remount on navigation, so moving between pages gets the same gentle rise. Pop-ups are left alone: a
+   transform on them would unpin their fixed position. */
+@media (min-width: 901px) {
+  .shell-enter .sidebar { animation: shell-side 0.55s cubic-bezier(.22, .8, .24, 1) backwards; }
+}
+@media (max-width: 900px) {
+  .shell-enter .tabbar { animation: shell-up 0.45s cubic-bezier(.22, .8, .24, 1) 0.1s backwards; }
+}
+.shell-enter .topbar { animation: shell-top 0.45s cubic-bezier(.22, .8, .24, 1) 0.08s backwards; }
+.main > :not(.topbar):not(.modal-backdrop):not(.loading) { animation: page-rise 0.42s cubic-bezier(.22, .8, .24, 1) backwards; }
+.main > :nth-child(3) { animation-delay: 0.05s; }
+.main > :nth-child(4) { animation-delay: 0.1s; }
+.main > :nth-child(5) { animation-delay: 0.15s; }
+.main > :nth-child(6) { animation-delay: 0.2s; }
+.main > :nth-child(7) { animation-delay: 0.25s; }
+.main > :nth-child(n+8) { animation-delay: 0.3s; }
+/* A quick load never flashes the spinner: it only fades in if the data takes a moment */
+.main > .loading { animation: fade-late 0.3s ease-out 0.25s backwards; }
+@keyframes shell-side { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes shell-top { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes shell-up { from { opacity: 0; transform: translateY(100%); } }
+@keyframes page-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes fade-late { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .shell-enter .sidebar, .shell-enter .tabbar, .shell-enter .topbar, .main > * { animation: none !important; }
+}

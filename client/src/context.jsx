@@ -133,8 +133,18 @@ export function AppProvider({ children }) {
     if (events.some((e) => e.type === 'employee.changed' || e.type === 'settings.changed')) refreshUser();
   }), [subscribe, refreshUser]);
 
-  const startSession = ({ token, user }) => {
+  /** The sign-in screen fades and softly blurs away before the app comes in (skipped with reduced motion). */
+  const leaveAuth = () => {
+    const el = document.querySelector('.auth, .auth-solo');
+    if (!el?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    return el.animate(
+      [{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(0.985)', filter: 'blur(4px)' }],
+      { duration: 260, easing: 'ease-in', fill: 'forwards' }
+    ).finished.catch(() => {});
+  };
+  const startSession = async ({ token, user }) => {
     setToken(token);
+    await leaveAuth();
     setUser(user);
   };
   // Two-step sign-in: a remembered device skips the emailed code for 30 days.
@@ -145,13 +155,13 @@ export function AppProvider({ children }) {
   const login = async (email, password) => {
     const r = await api.post('/auth/login', { email, password, device: readDevice() });
     if (r.twoStep) return r;
-    startSession(r);
+    await startSession(r);
     return null;
   };
   const verifyCode = async (ticket, code, remember) => {
     const r = await api.post('/auth/login/verify', { ticket, code, remember });
     saveDevice(r.device);
-    startSession(r);
+    await startSession(r);
   };
   /** Sign in with Google: the server hands back a short-lived ticket in the page address after Google's sign-in. */
   const finishGoogle = async (ticket) => startSession(await api.post('/auth/google/finish', { ticket }));
