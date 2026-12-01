@@ -11,7 +11,7 @@ export default function Logo({ size = 42, animated = true }) {
           <stop className="logo-stop-2" offset="1" />
         </linearGradient>
       </defs>
-      <rect width="48" height="48" rx="13" fill={`url(#${grad})`} />
+      <rect className="logo-bg" width="48" height="48" rx="13" fill={`url(#${grad})`} />
       <g className="logo-person">
         <circle cx="14" cy="18.5" r="3.4" />
         <path d="M9 29a5 5 0 0 1 10 0" />

@@ -120,26 +120,33 @@ h3 { font-size: 15px; font-weight: 700; }
 .sidebar > * { flex-shrink: 0; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 13px 22px; color: inherit; text-decoration: none; border-radius: 14px; }
 .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* Opening screen (Splash.jsx): 2.8 s, once per session */
+/* Opening screen (Splash.jsx): 2.8 s, once per session. The crew drops in on the bare background, the line draws
+   under them, the tile forms around them as they turn white, "Crewline" rises letter by letter and the tagline
+   appears letter by letter from the left. */
 .splash { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--bg); cursor: pointer; animation: splash-out 0.55s ease-in 2.6s both; }
 .splash-lockup { display: flex; align-items: center; gap: clamp(14px, 2.4vw, 24px); animation: splash-leave 0.55s ease-in 2.55s both; }
-.splash .logo { width: clamp(68px, 12vw, 104px); height: clamp(68px, 12vw, 104px); border-radius: 26%; box-shadow: var(--soft); animation: splash-raise 0.8s cubic-bezier(.2, .8, .2, 1) both; }
-.splash .logo-person { animation: splash-rise 0.55s cubic-bezier(.2, .8, .2, 1) both; }
-.splash .logo-person:nth-of-type(1) { animation-delay: 0.35s; }
-.splash .logo-person:nth-of-type(2) { animation-delay: 0.45s; }
-.splash .logo-person:nth-of-type(3) { animation-delay: 0.55s; }
-.splash .logo-line { animation: splash-draw 0.5s ease-out 0.8s both; }
+.splash .logo { width: clamp(68px, 12vw, 104px); height: clamp(68px, 12vw, 104px); border-radius: 26%; overflow: visible; box-shadow: var(--soft); animation: splash-tile 0.6s cubic-bezier(.2, .8, .2, 1) 0.75s both; }
+.splash .logo-bg { animation: splash-fade 0.5s ease-out 0.75s both; }
+.splash .logo-person { animation: splash-drop 0.6s cubic-bezier(.3, 1.4, .5, 1) both; }
+.splash .logo-person:nth-of-type(1) { animation-delay: 0.05s; }
+.splash .logo-person:nth-of-type(2) { animation-delay: 0.2s; }
+.splash .logo-person:nth-of-type(3) { animation-delay: 0.35s; }
+.splash .logo-person circle { animation: splash-white-fill 0.4s ease-out 0.8s both; }
+.splash .logo-person path { animation: splash-white-stroke 0.4s ease-out 0.8s both; }
+.splash .logo-line { animation: splash-draw 0.45s ease-out 0.7s both, splash-white-stroke 0.4s ease-out 0.8s both; }
 .splash-word { display: flex; overflow: hidden; padding-block: 0.1em; font-size: clamp(40px, 6.4vw, 64px); font-weight: 800; letter-spacing: -0.025em; line-height: 1; color: var(--text); }
-.splash-word span { display: block; animation: splash-letter 0.65s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(0.9s + var(--i) * 35ms); }
-.splash-tagline { margin-top: clamp(6px, 1vw, 10px); font-size: clamp(10px, 1.3vw, 13px); font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: var(--muted); animation: splash-track 0.8s ease-out 1.45s both; }
-@keyframes splash-raise {
-  0% { opacity: 0; transform: scale(.9); box-shadow: 0 0 0 var(--shadow-dark), 0 0 0 var(--shadow-light); }
-  100% { opacity: 1; transform: none; box-shadow: var(--soft); }
-}
-@keyframes splash-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.splash-word span { display: block; animation: splash-letter 0.6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(1.1s + var(--i) * 35ms); }
+.splash-tagline { margin-top: clamp(6px, 1vw, 10px); font-size: clamp(10px, 1.3vw, 13px); font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: var(--muted); white-space: pre; }
+/* Letter by letter, left to right; opacity and transform only, so it stays smooth while the app loads underneath */
+.splash-tagline span { display: inline-block; animation: splash-char 0.4s ease-out both; animation-delay: calc(1.55s + var(--j) * 22ms); }
+@keyframes splash-tile { from { box-shadow: 0 0 0 var(--shadow-dark), 0 0 0 var(--shadow-light); } to { box-shadow: var(--soft); } }
+@keyframes splash-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splash-drop { from { opacity: 0; transform: translateY(-28px); } to { opacity: 1; transform: none; } }
+@keyframes splash-white-fill { from { fill: var(--text); } to { fill: #fff; } }
+@keyframes splash-white-stroke { from { stroke: var(--text); } to { stroke: #fff; } }
 @keyframes splash-draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
 @keyframes splash-letter { from { transform: translateY(105%); } to { transform: none; } }
-@keyframes splash-track { from { opacity: 0; letter-spacing: 0.4em; } to { opacity: 1; letter-spacing: 0.26em; } }
+@keyframes splash-char { from { opacity: 0; transform: translateX(-0.4em); } to { opacity: 1; transform: none; } }
 @keyframes splash-leave { to { transform: scale(1.04); filter: blur(6px); opacity: 0; } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .splash { display: none; } }

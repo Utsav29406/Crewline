@@ -17,7 +17,7 @@ function shouldPlay() {
 }
 const playOnLoad = shouldPlay();
 
-/** Opening screen: the logo tile rises out of the surface, the crew settles in, each letter of "Crewline" rises, then it blurs into the app. */
+/** Opening screen: the crew drops in, the line draws under them, the tile forms around them, each letter of "Crewline" rises, the tagline fills in from the left, then it blurs into the app. */
 export default function Splash() {
   const [visible, setVisible] = useState(playOnLoad);
   useEffect(() => {
@@ -39,7 +39,9 @@ export default function Splash() {
           <div className="splash-word">
             {[...'Crewline'].map((c, i) => <span key={i} style={{ '--i': i }}>{c}</span>)}
           </div>
-          <div className="splash-tagline">People · Time · Pay</div>
+          <div className="splash-tagline" aria-label="People · Time · Pay">
+            {[...'People · Time · Pay'].map((c, j) => <span key={j} style={{ '--j': j }}>{c}</span>)}
+          </div>
         </div>
       </div>
     </div>
