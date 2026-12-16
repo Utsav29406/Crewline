@@ -28,6 +28,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 // Behind Vercel / a reverse proxy: trust X-Forwarded-For so rate limits see real client IPs.
 app.set('trust proxy', true);
+app.disable('x-powered-by');
+// Standard hardening headers on every API response (the API only returns JSON, files and redirects).
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+  });
+  next();
+});
 
 // Apply the schema once per process (a serverless cold start, or a local server boot).
 let schemaReady;
