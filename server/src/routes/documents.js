@@ -10,7 +10,7 @@ import { checkUpload, fileBody, removeFile, signedUrl, storeFile } from '../blob
  * their own and can add to them (e.g. upload their ID), but only admin/HR delete.
  */
 const router = Router();
-export const CATEGORIES = ['id_proof', 'offer_letter', 'contract', 'payslip', 'certificate', 'other'];
+const CATEGORIES = ['id_proof', 'offer_letter', 'contract', 'payslip', 'certificate', 'other'];
 const idOf = (v) => (/^\d{1,9}$/.test(String(v)) ? Number(v) : 0);
 const canSee = (req, userId) => isManager(req.user) || req.user.id === userId;
 

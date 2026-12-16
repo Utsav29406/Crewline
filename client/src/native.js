@@ -36,7 +36,7 @@ const hm = (s) => s.split(':').map(Number);
  * disappears once the person has punched.
  * workingDays: ISO dates that are working days; punchedIn / punchedOut: today's state.
  */
-export async function scheduleReminders({ shiftStart, shiftEnd, workingDays, today, punchedIn, punchedOut }) {
+async function scheduleReminders({ shiftStart, shiftEnd, workingDays, today, punchedIn, punchedOut }) {
   const notes = plugin('LocalNotifications');
   if (!isNativeApp() || !notes) return;
   try {

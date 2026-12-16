@@ -58,12 +58,12 @@ export function payPeriod(month) {
   const mon = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
   return `1 ${mon} – ${last} ${mon} ${y}`;
 }
-export const payModeLabel = (mode) => ({ bank: 'Bank transfer', cash: 'Cash', cheque: 'Cheque' })[mode || 'bank'] || 'Bank transfer';
+const payModeLabel = (mode) => ({ bank: 'Bank transfer', cash: 'Cash', cheque: 'Cheque' })[mode || 'bank'] || 'Bank transfer';
 /** Bank name and only the last 4 digits of the account. */
-export const bankLabel = (slip) => (slip.bank_account ? `${slip.bank_name ? `${slip.bank_name} ` : ''}••••${slip.bank_account}` : '—');
+const bankLabel = (slip) => (slip.bank_account ? `${slip.bank_name ? `${slip.bank_name} ` : ''}••••${slip.bank_account}` : '—');
 const LEAVE_NAMES = { casual: 'Casual', sick: 'Sick', earned: 'Earned', comp_off: 'Comp-off' };
 /** "Casual 8 · Sick 6 · Earned 15". */
-export function leaveLabel(balance) {
+function leaveLabel(balance) {
   const list = typeof balance === 'string' ? JSON.parse(balance) : balance;
   if (!Array.isArray(list) || !list.length) return '';
   return list.map((b) => `${LEAVE_NAMES[b.type] || b.type} ${Number(b.remaining)}`).join('  ·  ');

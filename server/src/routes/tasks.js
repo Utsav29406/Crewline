@@ -16,7 +16,7 @@ const taskIdOf = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.i
 const PRIORITIES = ['low', 'medium', 'high'];
 const STATUSES = ['todo', 'progress', 'done'];
 
-export const TASK_SQL = `
+const TASK_SQL = `
   SELECT t.*, u.name AS assignee, u.emp_code, c.name AS created_by_name,
          COALESCE((SELECT SUM(seconds) FROM task_time tt WHERE tt.task_id = t.id), 0)::int AS logged_seconds,
          (SELECT COUNT(*) FROM task_comments tc WHERE tc.task_id = t.id)::int AS comment_count

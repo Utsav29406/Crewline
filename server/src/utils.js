@@ -16,7 +16,7 @@ export function euclidean(a, b) {
   return Math.sqrt(sum);
 }
 
-export function isValidDescriptor(d) {
+function isValidDescriptor(d) {
   return Array.isArray(d) && d.length === 128 && d.every((n) => typeof n === 'number' && Number.isFinite(n));
 }
 
@@ -43,7 +43,7 @@ export const FACE_CHANGED = 'Your face changed during the scan. Keep only your o
 export const FACE_COPIED = 'These face scans are copies of each other. Scan your face again with the camera.';
 
 const LOGO = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
-export const MAX_LOGO_BYTES = 200 * 1024;
+const MAX_LOGO_BYTES = 200 * 1024;
 
 /** Validates a company logo sent as a data URL. Returns an error message, or null when it's fine. */
 export function logoError(dataUrl) {

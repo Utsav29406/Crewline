@@ -115,7 +115,7 @@ router.post('/join/finish', rateLimit({ windowMs: 60_000, max: 20 }), async (req
  */
 const fingerprint = (user) => crypto.createHash('sha256')
   .update(`${user.password_hash}|${user.email}|${user.invited_at ? new Date(user.invited_at).getTime() : ''}`).digest('hex').slice(0, 16);
-export const inviteToken = (user) => signData('invite', { uid: user.id, fp: fingerprint(user) }, '7d');
+const inviteToken = (user) => signData('invite', { uid: user.id, fp: fingerprint(user) }, '7d');
 
 /** Emails an invite; throws when it can't be sent. */
 export async function sendInvite(user, company, invitedBy) {

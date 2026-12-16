@@ -37,7 +37,7 @@ export async function companyForJoinCode(code) {
 export const companyToJoin = (email, link) => (link ? companyForJoinCode(link) : companyForEmail(email));
 
 /** The company that lets people with this email's domain join, if any. */
-export async function companyForEmail(email) {
+async function companyForEmail(email) {
   const domain = domainOf(email);
   if (!domain || isPublicDomain(domain)) return null;
   return db.get(

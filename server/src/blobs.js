@@ -15,7 +15,7 @@ export async function signedUrl(pathname, { minutes = 10, download = false } = {
   return url.toString();
 }
 
-export const MAX_FILE_BYTES = 4 * 1024 * 1024; // Vercel caps a request body at 4.5 MB
+const MAX_FILE_BYTES = 4 * 1024 * 1024; // Vercel caps a request body at 4.5 MB
 const TYPES = {
   pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
   doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

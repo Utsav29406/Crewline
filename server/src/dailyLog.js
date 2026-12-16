@@ -144,5 +144,3 @@ export async function sendMissedDailyLogs(when = new Date()) {
   }
   return results;
 }
-
-export const renderDailyLog = render; // for previews and tests

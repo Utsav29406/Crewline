@@ -4,7 +4,7 @@ import { useApp, useLive } from '../context.jsx';
 import Icon from './Icon.jsx';
 import { fmtDate } from '../format.js';
 
-export const DOC_CATEGORIES = {
+const DOC_CATEGORIES = {
   id_proof: 'ID proof', offer_letter: 'Offer letter', contract: 'Contract', payslip: 'Payslip', certificate: 'Certificate', other: 'Other',
 };
 export const fileSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);

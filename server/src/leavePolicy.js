@@ -8,11 +8,11 @@ import { addDays, clock, isWeeklyOff, parseSaturdaysOff } from './utils.js';
  *  - comp-off: working a weekly off or a holiday earns a day (half a day for a short stint), usable within
  *    `comp_off_expiry_days`. Credits come straight from attendance, so HR's attendance fixes keep them right.
  */
-export const PAID_TYPES = ['casual', 'sick', 'earned'];
-export const COMP_OFF_MIN_MINUTES = 120; // less than this on a day off earns nothing
+const PAID_TYPES = ['casual', 'sick', 'earned'];
+const COMP_OFF_MIN_MINUTES = 120; // less than this on a day off earns nothing
 
 /** Comp-off earned for working `minutes` on a day off. */
-export const compOffFor = (minutes, settings) =>
+const compOffFor = (minutes, settings) =>
   minutes >= Number(settings.half_day_minutes || 240) ? 1 : minutes >= COMP_OFF_MIN_MINUTES ? 0.5 : 0;
 
 async function compOff(user, userId, s, runner, today) {

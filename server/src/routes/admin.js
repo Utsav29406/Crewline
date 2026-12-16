@@ -10,7 +10,6 @@ import { monthlySummary } from '../payroll.js';
 
 const router = Router();
 const manager = requireRole('admin', 'hr');
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const orgChanged = (req, type) => emit(req.user, { type, audience: 'all' });
 
 /* ---------- Geofences ---------- */

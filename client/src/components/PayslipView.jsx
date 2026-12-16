@@ -19,7 +19,7 @@ async function downloadPdf(slip) {
 }
 
 /** Prints only the payslip (the browser's print dialog also offers "Save as PDF"). */
-export function printPayslip() {
+function printPayslip() {
   document.body.classList.add('print-payslip');
   const done = () => {
     document.body.classList.remove('print-payslip');

@@ -36,7 +36,7 @@ const jitter = (v) => v + (Math.random() - 0.5) * 0.0004;
 export const faceDistance = () => Math.round((0.27 + Math.random() * 0.17) * 1000) / 1000;
 
 /** The punch-log row a face check-in or check-out leaves behind, so automatic days read the same as real ones. */
-export async function logPunch({ companyId, userId, action, lat, lng, fence, face, at: when }) {
+async function logPunch({ companyId, userId, action, lat, lng, fence, face, at: when }) {
   const distance = fence && lat != null ? Math.round(haversine(lat, lng, fence.lat, fence.lng)) : null;
   await db.run(
     `INSERT INTO attendance_attempts (company_id, user_id, action, success, lat, lng, distance_m, face_distance, created_at)

@@ -6,16 +6,16 @@
  * marginal relief just above it; then 4% health and education cess. Without a PAN, section 206AA asks for at least
  * 20%. If a later budget changes these, this file is the one place to update.
  */
-export const STANDARD_DEDUCTION = 75_000;
-export const SLABS = [
+const STANDARD_DEDUCTION = 75_000;
+const SLABS = [
   [400_000, 0], [800_000, 0.05], [1_200_000, 0.1], [1_600_000, 0.15], [2_000_000, 0.2], [2_400_000, 0.25], [Infinity, 0.3],
 ];
-export const REBATE_LIMIT = 1_200_000;
-export const CESS = 0.04;
-export const NO_PAN_RATE = 0.2;
+const REBATE_LIMIT = 1_200_000;
+const CESS = 0.04;
+const NO_PAN_RATE = 0.2;
 
 /** Tax for a whole year on `taxable` income (after the standard deduction), cess included. */
-export function annualTax(taxable, hasPan = true) {
+function annualTax(taxable, hasPan = true) {
   if (!(taxable > 0)) return 0;
   let tax = 0;
   let floor = 0;
