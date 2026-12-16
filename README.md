@@ -85,13 +85,7 @@ The demo's "Head Office" zone is in Ahmedabad. To check in from somewhere else, 
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Outgoing email: payslips, invites, sign-in codes, daily attendance logs |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (an OAuth "Web application" client) |
 | `CRON_SECRET` | Sent by Vercel to the cron routes in `vercel.json` |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for documents, tracker screenshots and the tracker installers |
-
-## Deploying
-
-`vercel deploy --prod` runs the API from `api/index.js` as a serverless function and serves the React build. Both run in Singapore (`sin1`), next to the Neon database. The schema migrates itself on the first request. The cron jobs in `vercel.json` send the after-midnight attendance emails and reset the demo company every night.
-
-On your own server, `npm run build && npm start` makes Express serve `client/dist` and the API on `PORT`. Camera and GPS only work over **HTTPS** (or on `localhost`).
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for documents and the tracker installers |
 
 ## Project layout
 
