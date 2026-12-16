@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-// Same-origin by default; the Firebase build points at the Vercel API (VITE_API_BASE).
+// Same-origin by default; VITE_API_BASE points a build at an API on another address.
 export const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
 /** URL of the signed-in user's company logo, or null when the company hasn't uploaded one. */

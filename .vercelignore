@@ -8,5 +8,4 @@ client/dist
 **/.env.local
 *.db
 *.db-*
-.firebase
 tracker

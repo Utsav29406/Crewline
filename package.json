@@ -9,8 +9,7 @@
     "seed": "npm run seed --prefix server",
     "build": "npm run build --prefix client",
     "start": "npm start --prefix server",
-    "dev:neon": "concurrently -n api,web -c magenta,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
-    "deploy:firebase": "VITE_API_BASE=https://crewline-one.vercel.app/api npm run build --prefix client && npx firebase-tools deploy --only hosting"
+    "dev:neon": "concurrently -n api,web -c magenta,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\""
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

@@ -57,7 +57,7 @@
 - **Web app:** React 18 + Vite, React Router, face-api.js (TensorFlow.js) running in the browser, Leaflet + OpenStreetMap
 - **API:** Node.js + Express 5, JWT sessions, PDFKit for payslips, Nodemailer
 - **Database:** PostgreSQL on [Neon](https://neon.tech) (any Postgres works; a local embedded one is included for development)
-- **Hosting:** Vercel (API as a serverless function, cron jobs, Blob storage for files) and a frontend copy on Firebase Hosting
+- **Hosting:** Vercel (API as a serverless function, cron jobs, Blob storage for files)
 - **Desktop / mobile:** Electron with electron-updater; Capacitor for Android
 
 ## Run it locally
@@ -90,8 +90,6 @@ The demo's "Head Office" zone is in Ahmedabad. To check in from somewhere else, 
 ## Deploying
 
 `vercel deploy --prod` runs the API from `api/index.js` as a serverless function and serves the React build. Both run in Singapore (`sin1`), next to the Neon database. The schema migrates itself on the first request. The cron jobs in `vercel.json` send the after-midnight attendance emails and reset the demo company every night.
-
-`npm run deploy:firebase` builds the client against the Vercel API and puts a copy on Firebase Hosting.
 
 On your own server, `npm run build && npm start` makes Express serve `client/dist` and the API on `PORT`. Camera and GPS only work over **HTTPS** (or on `localhost`).
 

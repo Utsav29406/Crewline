@@ -50,7 +50,7 @@ function Privacy() {
         <ul>
           <li><b>You</b> can see your own records.</li>
           <li><b>Your company's admins and HR</b> can see the records of the staff in their company. Information never crosses between companies.</li>
-          <li><b>Service providers</b> that host and run Crewline for us: Vercel (website and servers), Neon (database), Vercel Blob (files and screenshots), Google Firebase Hosting (a copy of the website), Google (Sign in with Google) and Gmail (sending email). They process data only to provide their service to us.</li>
+          <li><b>Service providers</b> that host and run Crewline for us: Vercel (website and servers), Neon (database), Vercel Blob (files and screenshots), Google (Sign in with Google) and Gmail (sending email). They process data only to provide their service to us.</li>
           <li><b>Authorities</b>, if the law requires us to.</li>
         </ul>
       </Section>

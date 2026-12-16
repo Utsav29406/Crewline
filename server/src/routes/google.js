@@ -37,7 +37,6 @@ function returnOrigin(value) {
   const allowed = new Set([
     new URL(APP_URL).origin,
     'https://getcrewline.vercel.app', 'https://crewline-one.vercel.app',
-    'https://crewline.web.app', 'https://crewline.firebaseapp.com',
     ...(process.env.GOOGLE_RETURN_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
     ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173']),
   ]);
