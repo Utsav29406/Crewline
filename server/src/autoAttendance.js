@@ -1,6 +1,7 @@
 import db, { getSettings } from './db.js';
 import { sendDailyLog } from './dailyLog.js';
 import { emit } from './events.js';
+import { DEMO_LOGINS } from './auth.js';
 import { clock, haversine, isWeeklyOff, minutesBetween, parseSaturdaysOff } from './utils.js';
 
 /**
@@ -46,7 +47,7 @@ export async function logPunch({ companyId, userId, action, lat, lng, fence, fac
 
 async function activeCompanies(when) {
   const rows = await db.all(
-    `SELECT c.id, c.timezone, s.value AS until FROM companies c
+    `SELECT c.id, c.timezone, c.is_demo, s.value AS until FROM companies c
      JOIN settings s ON s.company_id = c.id AND s.key = 'auto_attendance_until' AND s.value <> ''`
   );
   return rows
@@ -69,10 +70,11 @@ async function checkIn(company) {
 
   const users = await db.all(
     `SELECT u.id, u.name, u.geofence_id FROM users u
-     WHERE u.company_id = ? AND u.status = 'active'
+     WHERE u.company_id = ? AND u.status = 'active' AND NOT (u.email = ANY(?::text[]))
        AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.user_id = u.id AND a.date = ?)
        AND NOT EXISTS (SELECT 1 FROM leaves l WHERE l.user_id = u.id AND l.status = 'approved' AND ? BETWEEN l.start_date AND l.end_date)`,
-    [cid, now.date, now.date]
+    // In the demo company the three demo logins are left for visitors to punch in themselves.
+    [cid, company.is_demo ? DEMO_LOGINS : [], now.date, now.date]
   );
   const fences = await db.all('SELECT id, lat, lng FROM geofences WHERE company_id = ? AND active ORDER BY id', [cid]);
   let done = 0;

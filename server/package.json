@@ -7,6 +7,7 @@
     "start": "node src/index.js",
     "migrate": "node src/migrate.js",
     "seed": "node src/seed.js",
+    "demo:reset": "node src/demo-reset-cli.js",
     "db": "node src/local-db.js"
   },
   "dependencies": {

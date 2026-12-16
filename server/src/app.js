@@ -8,6 +8,7 @@ import { requireAuth } from './auth.js';
 import { migrate } from './migrate.js';
 import { AUTO_PHASES, catchUpAutoAttendance, runAutoAttendance } from './autoAttendance.js';
 import { sendMissedDailyLogs } from './dailyLog.js';
+import { resetDemo } from './demoReset.js';
 import { signedUrl } from './blobs.js';
 import authRoutes from './routes/auth.js';
 import googleRoutes from './routes/google.js';
@@ -64,6 +65,14 @@ app.get('/api/cron/daily-logs', async (req, res) => {
   if (!secret) return res.status(503).json({ error: 'CRON_SECRET is not set' });
   if (req.get('authorization') !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized' });
   res.json({ results: await sendMissedDailyLogs() });
+});
+
+// Every night: put the public demo company back to its sample data (visitors can change anything there).
+app.get('/api/cron/demo-reset', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return res.status(503).json({ error: 'CRON_SECRET is not set' });
+  if (req.get('authorization') !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized' });
+  res.json(await resetDemo());
 });
 
 // Company logos are public (they appear on payslips and the sign-in screen) and cached by version.

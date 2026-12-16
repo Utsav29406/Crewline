@@ -108,6 +108,14 @@ export async function monthlySummary(companyId, month) {
   return { month, workingDays, rows };
 }
 
+/** The payslips columns a payroll run fills in (besides who it's for). */
+export const PAYSLIP_COLS = [
+  'monthly_salary', 'working_days', 'payable_days', 'present', 'late', 'half_days', 'paid_leave', 'unpaid_leave', 'absent', 'hours',
+  'basic', 'hra', 'special', 'gross', 'lop', 'bonus', 'pf', 'pt', 'other_deduction', 'tds', 'adjustment_note', 'net',
+  'joined_on', 'location', 'pan', 'uan', 'bank_name', 'bank_account', 'bank_ifsc', 'pay_mode', 'leave_balance',
+];
+
+
 const PF_RATE = 0.12;
 const PF_CAP = 1800;
 

@@ -3,7 +3,7 @@ import db, { tx, getSettings, isUniqueViolation } from '../db.js';
 import { requireRole, isManager } from '../auth.js';
 import { emit } from '../events.js';
 import { clock } from '../utils.js';
-import { monthlySummary, computePayslip, taxSoFar, tdsFor } from '../payroll.js';
+import { monthlySummary, computePayslip, taxSoFar, tdsFor, PAYSLIP_COLS } from '../payroll.js';
 import { leaveBalance } from '../leavePolicy.js';
 import { emailPayslips } from '../payslipEmail.js';
 import { payslipFileName, payslipPdf } from '../payslipPdf.js';
@@ -13,12 +13,6 @@ const router = Router();
 const manager = requireRole('admin', 'hr');
 const MONTH = /^\d{4}-\d{2}$/;
 const monthLabel = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-
-const PAYSLIP_COLS = [
-  'monthly_salary', 'working_days', 'payable_days', 'present', 'late', 'half_days', 'paid_leave', 'unpaid_leave', 'absent', 'hours',
-  'basic', 'hra', 'special', 'gross', 'lop', 'bonus', 'pf', 'pt', 'other_deduction', 'tds', 'adjustment_note', 'net',
-  'joined_on', 'location', 'pan', 'uan', 'bank_name', 'bank_account', 'bank_ifsc', 'pay_mode', 'leave_balance',
-];
 
 const RUN_SQL = `
   SELECT r.*, g.name AS generated_by_name, p.name AS published_by_name,

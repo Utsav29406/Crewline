@@ -75,6 +75,8 @@ export const isManager = (user) => user.role === 'admin' || user.role === 'hr';
 
 // The seeded demo logins must keep working for every visitor.
 const DEMO_EMAILS = new Set(['admin@crewline.io', 'hr@crewline.io', 'arjun@crewline.io', 'sara@crewline.io', 'dev@crewline.io', 'neha@crewline.io']);
+/** The demo accounts the sign-in page offers (Admin, HR, Employee). */
+export const DEMO_LOGINS = ['admin@crewline.io', 'hr@crewline.io', 'arjun@crewline.io'];
 export const isProtectedDemoAccount = (companyIsDemo, email) => Boolean(companyIsDemo) && DEMO_EMAILS.has(email);
 
 /**
