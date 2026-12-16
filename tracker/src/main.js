@@ -370,7 +370,7 @@ function showWindow() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 400, height: 660, resizable: false, maximizable: false, fullscreenable: false, show: false,
+    width: 400, height: 720, resizable: false, maximizable: false, fullscreenable: false, show: false,
     title: 'Crewline Tracker', icon: path.join(ICONS, 'icon.png'), autoHideMenuBar: true,
     backgroundColor: '#e2e6ee',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },

@@ -45,7 +45,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .clock { text-align: center; padding: 18px 10px; border-radius: 18px; box-shadow: var(--inset); }
 .clock b { display: block; font-size: 38px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .clock span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
-.kv { display: grid; gap: 10px; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.times div { padding: 10px 12px; border-radius: 14px; box-shadow: var(--soft-sm); min-width: 0; }
+.times span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.times b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kv div { padding: 10px 12px; border-radius: 14px; box-shadow: var(--soft-sm); }
 .kv span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .kv b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -105,6 +109,11 @@ a { color: var(--accent); cursor: pointer; }
       <label for="task">Working on</label>
       <select id="task"></select>
       <div class="today" id="today"></div>
+    </div>
+    <div class="times">
+      <div><span>Punched in</span><b id="t-in">—</b></div>
+      <div><span>Punched out</span><b id="t-out">—</b></div>
+      <div><span>Breaks today</span><b id="t-break">—</b></div>
     </div>
     <div class="kv">
       <div><span>This week <small id="week-since"></small></span><b id="week">—</b></div>

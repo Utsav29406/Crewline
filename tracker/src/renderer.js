@@ -79,6 +79,7 @@ function render(s) {
     // No status yet (just signed in, or offline from the start): don't leave the previous person's day on screen.
     $('worked').textContent = dur(0);
     $('clock-sub').textContent = '';
+    for (const id of ['t-in', 't-out', 't-break']) $(id).textContent = '—';
     $('activity').textContent = '—';
     $('week').textContent = '—';
     $('week-since').textContent = '';
@@ -95,6 +96,10 @@ function render(s) {
   }
 
   $('worked').textContent = dur(st.worked_minutes || 0);
+  // Punch times come from the website/phone punches; the tracker only shows them.
+  $('t-in').textContent = st.check_in ? hm(st.check_in) : '—';
+  $('t-out').textContent = st.check_out ? hm(st.check_out) : '—';
+  $('t-break').textContent = st.check_in && st.break_minutes != null ? dur(st.break_minutes) : '—';
   // Week total from the server (older servers don't send it); it starts over every Sunday at 12:00 am.
   $('week').textContent = st.week_minutes == null ? '—' : dur(st.week_minutes);
   $('week-since').textContent = st.week_start ? `(since Sun ${Number(st.week_start.slice(8, 10))} ${new Date(`${st.week_start}T00:00:00`).toLocaleDateString('en-GB', { month: 'short' })})` : '';

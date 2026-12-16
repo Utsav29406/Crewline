@@ -46,6 +46,7 @@ async function status(user) {
   return {
     state, capture: state === 'working', now: now.dateTime,
     check_in: record?.check_in || null, check_out: record?.check_out || null,
+    break_minutes: (record?.break_minutes || 0) + (open ? minutesBetween(open.started_at, now.dateTime) : 0),
     worked_minutes: worked, week_minutes: earlier + worked, week_start: weekStart, break_started: open?.started_at || null, break_type: open?.type || null, break_source: open?.source || null,
   };
 }
