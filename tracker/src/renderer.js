@@ -59,6 +59,55 @@ function renderTasks(s, st) {
   }));
 }
 
+/* ---------- Today / This week tabs ---------- */
+let tab = 'today';
+try { tab = localStorage.getItem('tab') === 'week' ? 'week' : 'today'; } catch {}
+function showTab(name) {
+  tab = name;
+  try { localStorage.setItem('tab', name); } catch {}
+  $('tab-today').setAttribute('aria-selected', String(name === 'today'));
+  $('tab-week').setAttribute('aria-selected', String(name === 'week'));
+  $('today-view').hidden = name !== 'today';
+  $('week-view').hidden = name !== 'week';
+}
+$('tab-today').onclick = () => showTab('today');
+$('tab-week').onclick = () => showTab('week');
+showTab(tab);
+
+const STATUS = { present: ['On time', 'good'], late: ['Late', 'warn'], half_day: ['Half day', 'warn'], absent: ['Absent', 'bad'] };
+const LEAVE = { casual: 'Casual leave', sick: 'Sick leave', earned: 'Earned leave', unpaid: 'Unpaid leave', comp_off: 'Comp-off' };
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
+
+/** One row per day from Sunday to today (from the server's `week`; older servers don't send it). */
+function renderWeek(st) {
+  const week = st?.week || [];
+  const since = st?.week_start ? new Date(`${st.week_start}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+  const present = week.filter((d) => d.check_in).length;
+  $('wk-total').textContent = st?.week_minutes == null ? '—' : dur(st.week_minutes);
+  $('wk-sub').textContent = st ? `worked since Sun ${since}\n${present} day${present === 1 ? '' : 's'} present` : '';
+  $('wk-sub').style.whiteSpace = 'pre-line';
+  $('wk').replaceChildren(...week.map((d, i) => {
+    const today = i === week.length - 1;
+    const date = new Date(`${d.date}T00:00:00`);
+    const row = el('div', `wk-row${today ? ' is-today' : ''}${d.off ? ' is-off' : ''}`);
+    const day = el('div', 'wk-day');
+    day.append(el('b', '', today ? 'Today' : date.toLocaleDateString('en-GB', { weekday: 'short' })),
+      el('small', '', date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })));
+    let times;
+    if (d.check_in) times = `${hm(d.check_in)} – ${d.check_out ? hm(d.check_out) : today ? 'now' : 'no punch-out'}`;
+    else if (d.off?.kind === 'holiday') times = d.off.label || 'Holiday';
+    else if (d.off?.kind === 'leave') times = LEAVE[d.off.label] || 'On leave';
+    else if (d.off?.kind === 'weekly_off') times = 'Weekly off';
+    else times = today ? 'Not checked in yet' : 'No attendance';
+    const right = el('div', 'wk-right');
+    if (d.check_in) right.append(el('b', '', dur(d.worked_minutes || 0)));
+    const [label, cls] = d.check_in ? STATUS[d.status] || [] : !d.off && !today ? STATUS.absent : [];
+    if (label) right.append(el('span', `pill ${cls}`, label));
+    row.append(day, el('div', 'wk-times', times), right);
+    return row;
+  }));
+}
+
 function render(s) {
   $('signin').hidden = s.signedIn;
   $('app').hidden = !s.signedIn;
@@ -87,6 +136,7 @@ function render(s) {
     $('task').dataset.key = '';
     $('today').replaceChildren();
     $('actions').replaceChildren();
+    renderWeek(null);
     return;
   }
   if (s.online) {
@@ -115,6 +165,7 @@ function render(s) {
   $('activity').textContent = st.state === 'working' && s.activityNow != null ? `${s.activityNow}%` : '—';
 
   renderTasks(s, st);
+  renderWeek(st);
 
   const actions = $('actions');
   actions.replaceChildren();

@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { del, get, put } from '@vercel/blob';
-import db from '../db.js';
+import db, { getSettings } from '../db.js';
 import { isManager, MAX_SESSION_DAYS, signToken } from '../auth.js';
 import { emit } from '../events.js';
-import { addDays, clock, dayOfWeek, minutesBetween } from '../utils.js';
+import { addDays, clock, dayOfWeek, isWeeklyOff, minutesBetween, parseSaturdaysOff } from '../utils.js';
 import { closeStaleBreaks } from './attendance.js';
 
 /**
@@ -37,17 +37,43 @@ async function status(user) {
     ? Math.max(minutesBetween(record.check_in, now.dateTime) - (record.break_minutes || 0)
       - (open ? minutesBetween(open.started_at, now.dateTime) : 0), 0)
     : record?.work_minutes || 0;
-  // This week's total: the week starts Sunday 12:00 am (company time), so it resets as Sunday begins.
+  // This week, day by day: the week starts Sunday 12:00 am (company time), so it resets as Sunday begins.
   const weekStart = addDays(now.date, -dayOfWeek(now.date));
-  const { m: earlier } = await db.get(
-    'SELECT COALESCE(SUM(work_minutes), 0)::int AS m FROM attendance WHERE user_id = ? AND date >= ? AND date < ?',
-    [user.id, weekStart, now.date]
-  );
+  const [rows, marks, settings] = await Promise.all([
+    db.all('SELECT date, check_in, check_out, work_minutes, status FROM attendance WHERE user_id = ? AND date >= ? AND date < ?',
+      [user.id, weekStart, now.date]),
+    db.all(
+      `SELECT 'holiday' AS kind, date AS start_date, date AS end_date, name AS label FROM holidays
+        WHERE company_id = ? AND date BETWEEN ? AND ?
+       UNION ALL
+       SELECT 'leave', start_date, end_date, type FROM leaves
+        WHERE user_id = ? AND status = 'approved' AND start_date <= ? AND end_date >= ?`,
+      [user.company_id, weekStart, now.date, user.id, now.date, weekStart]
+    ),
+    getSettings(user.company_id),
+  ]);
+  const byDate = Object.fromEntries(rows.map((r) => [r.date, r]));
+  const saturdaysOff = parseSaturdaysOff(settings.saturdays_off);
+  const week = [];
+  for (let d = weekStart; d <= now.date; d = addDays(d, 1)) {
+    const r = d === now.date ? record : byDate[d];
+    const mark = marks.find((m) => m.start_date <= d && m.end_date >= d);
+    week.push({
+      date: d,
+      check_in: r?.check_in || null,
+      check_out: r?.check_out || null,
+      worked_minutes: d === now.date ? worked : r?.work_minutes || 0,
+      status: r?.status || null,
+      // Why there's no attendance: a holiday, approved leave or a weekly off. Absent past days have none of these.
+      off: r ? null : mark ? { kind: mark.kind, label: mark.label } : isWeeklyOff(d, saturdaysOff) ? { kind: 'weekly_off', label: null } : null,
+    });
+  }
+  const earlier = week.filter((w) => w.date < now.date).reduce((a, w) => a + w.worked_minutes, 0);
   return {
     state, capture: state === 'working', now: now.dateTime,
     check_in: record?.check_in || null, check_out: record?.check_out || null,
     break_minutes: (record?.break_minutes || 0) + (open ? minutesBetween(open.started_at, now.dateTime) : 0),
-    worked_minutes: worked, week_minutes: earlier + worked, week_start: weekStart, break_started: open?.started_at || null, break_type: open?.type || null, break_source: open?.source || null,
+    worked_minutes: worked, week_minutes: earlier + worked, week_start: weekStart, week, break_started: open?.started_at || null, break_type: open?.type || null, break_source: open?.source || null,
   };
 }
 
