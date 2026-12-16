@@ -48,8 +48,10 @@ function Monthly({ company }) {
     { sheet: monthName(month) });
 
   const total = data?.rows.reduce((a, r) => a + r.payable, 0) || 0;
-  const avgAttendance = data?.rows.length && data.workingDays
-    ? Math.round((data.rows.reduce((a, r) => a + r.present, 0) / (data.rows.length * data.workingDays)) * 100)
+  // Out of the working days so far: the current month isn't over yet.
+  const daysSoFar = data?.elapsedDays ?? data?.workingDays;
+  const avgAttendance = data?.rows.length && daysSoFar
+    ? Math.round((data.rows.reduce((a, r) => a + r.present, 0) / (data.rows.length * daysSoFar)) * 100)
     : 0;
   const overtime = data?.rows.reduce((a, r) => a + (r.overtime_hours || 0), 0) || 0;
 

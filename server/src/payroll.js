@@ -1,18 +1,18 @@
 import db, { getSettings } from './db.js';
-import { addDays, isWeeklyOff, parseSaturdaysOff } from './utils.js';
+import { addDays, clock, isWeeklyOff, parseSaturdaysOff } from './utils.js';
 import { financialYear, monthlyTds } from './incomeTax.js';
 
 /**
  * Attendance + leave summary for every active employee in a month — the basis of both
  * the Reports page and generated payslips, so the two always agree.
  */
-export async function monthlySummary(companyId, month) {
+export async function monthlySummary(companyId, month, asOf = null) {
   const [y, m] = month.split('-').map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const monthStart = `${month}-01`;
   const monthEnd = `${month}-${String(daysInMonth).padStart(2, '0')}`;
 
-  const [holidayRows, employees, attRows, leaveRows, settings] = await Promise.all([
+  const [holidayRows, employees, attRows, leaveRows, settings, company] = await Promise.all([
     db.all('SELECT date FROM holidays WHERE company_id = ? AND date BETWEEN ? AND ?', [companyId, monthStart, monthEnd]),
     db.all(
       `SELECT u.id, u.emp_code, u.name, u.salary, u.designation, u.joined_on, d.name AS department,
@@ -37,13 +37,21 @@ export async function monthlySummary(companyId, month) {
       [companyId, monthEnd, monthStart]
     ),
     getSettings(companyId),
+    db.get('SELECT timezone FROM companies WHERE id = ?', [companyId]),
   ]);
+  // Days that haven't happened yet (and today, until it's over) are never absences: a report for the current
+  // month only counts the days so far. A past month is unaffected.
+  const today = asOf || clock(company?.timezone || 'Asia/Kolkata').date;
 
   const holidays = new Set(holidayRows.map((h) => h.date));
   const saturdaysOff = parseSaturdaysOff(settings.saturdays_off);
   const isWorkingDay = (d) => !isWeeklyOff(d, saturdaysOff) && !holidays.has(d);
-  let workingDays = 0;
-  for (let d = monthStart; d <= monthEnd; d = addDays(d, 1)) if (isWorkingDay(d)) workingDays++;
+  let workingDays = 0, elapsedDays = 0;
+  for (let d = monthStart; d <= monthEnd; d = addDays(d, 1)) {
+    if (!isWorkingDay(d)) continue;
+    workingDays++;
+    if (d <= today) elapsedDays++;
+  }
   const attByUser = {};
   for (const r of attRows) (attByUser[r.user_id] ||= []).push(r);
   // Overtime is reported, not paid: worked minutes past the daily threshold, summed over the month.
@@ -77,23 +85,25 @@ export async function monthlySummary(companyId, month) {
       half: worked.filter((r) => r.status === 'half_day').length,
       minutes: days.reduce((sum, r) => sum + Number(r.minutes), 0),
     };
-    let paidLeave = 0, unpaidLeave = 0, leaveCovered = 0;
+    let paidLeave = 0, unpaidLeave = 0;
     for (const [d, l] of leaveDays) {
       const room = 1 - (attended.get(d) || 0);
       const paid = Math.min(l.paid, room);
       const unpaid = Math.min(l.unpaid, room - paid);
       paidLeave += paid;
       unpaidLeave += unpaid;
-      leaveCovered += paid + unpaid;
-    }
-    // Working days before someone joined aren't absences (they still aren't paid: pay follows payable days).
-    let notJoined = 0;
-    if (e.joined_on && e.joined_on > monthStart) {
-      for (let d = monthStart; d < e.joined_on && d <= monthEnd; d = addDays(d, 1)) if (isWorkingDay(d)) notJoined++;
     }
     const presentDays = a.days - a.half * 0.5;
     const payableDays = Math.min(presentDays + paidLeave, workingDays);
-    const absent = Math.max(workingDays - notJoined - presentDays - leaveCovered, 0);
+    // Absent: what's left of each past working day after attendance and leave. Days before someone joined don't count.
+    let absent = 0;
+    for (let d = monthStart; d <= monthEnd && d < today; d = addDays(d, 1)) {
+      if (!isWorkingDay(d) || (e.joined_on && d < e.joined_on)) continue;
+      const l = leaveDays.get(d);
+      const att = attended.get(d) || 0;
+      const leave = l ? Math.min(l.paid + l.unpaid, 1 - att) : 0;
+      absent += Math.max(1 - att - leave, 0);
+    }
     return {
       ...e,
       present: a.days, late: a.late, half_days: a.half,
@@ -105,7 +115,7 @@ export async function monthlySummary(companyId, month) {
       payable: workingDays ? Math.round((e.salary * payableDays) / workingDays) : 0,
     };
   });
-  return { month, workingDays, rows };
+  return { month, workingDays, elapsedDays, rows };
 }
 
 /** The payslips columns a payroll run fills in (besides who it's for). */
