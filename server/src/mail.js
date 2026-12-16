@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import db from './db.js';
 
 /**
  * Outgoing email (daily logs, notifications, sign-in codes). Only when SMTP is set up:
@@ -70,6 +71,11 @@ export async function sendMail({ to, subject, text, html }) {
  * (an address that doesn't exist, or a company server that blocks outside senders) shows up in the server logs.
  */
 export async function deliver(smtp, { to, subject, text, html, attachments }) {
+  // The shared demo company is public: never email its people (anyone could add a stranger's address there).
+  const demo = await db.get(
+    'SELECT 1 FROM users u JOIN companies c ON c.id = u.company_id WHERE lower(u.email) = lower(?) AND c.is_demo', [String(to)]
+  );
+  if (demo) throw Object.assign(new Error("The demo company doesn't send emails"), { demo: true });
   const from = process.env.MAIL_FROM || process.env.SMTP_USER;
   const info = await smtp.sendMail({ from, replyTo: process.env.MAIL_REPLY_TO || from, to, subject, text, html, attachments });
   if (info.rejected?.length) throw new Error(`Mail server refused ${info.rejected.join(', ')}`);
