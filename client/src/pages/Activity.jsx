@@ -43,7 +43,7 @@ function Shot({ id, onOpen, alt }) {
   );
 }
 
-/** One row per hour, four 15-minute slots: a screenshot, a break, or a gap where the tracker wasn't running. */
+/** One row per hour, twelve 5-minute slots: a screenshot, a break, or a gap where the tracker wasn't running. */
 function buildHours(day) {
   const { record, breaks, screenshots, now, date } = day;
   if (!record) return [];
@@ -56,14 +56,15 @@ function buildHours(day) {
   const hours = [];
   for (let h = Math.floor(start / 60); h * 60 < end; h++) {
     const slots = [];
-    for (let q = 0; q < 4; q++) {
-      const from = h * 60 + q * 15;
-      const to = from + 15;
+    for (let q = 0; q < 12; q++) {
+      const from = h * 60 + q * 5;
+      const to = from + 5;
       const shots = screenshots.filter((s) => minuteOf(s.taken_at) >= from && minuteOf(s.taken_at) < to);
       if (shots.length) slots.push(...shots.map((s) => ({ kind: 'shot', shot: s })));
-      else if (to <= start || from >= end) slots.push({ kind: from >= end && isToday && !record.check_out ? 'later' : 'off' });
+      // Under 3 minutes of the workday in this slot (just checked in, about to leave, or the current minutes): nothing expected yet.
+      else if (Math.min(to, end) - Math.max(from, start) < 3) slots.push({ kind: from >= start && isToday && !record.check_out ? 'later' : 'off' });
       else {
-        const brk = spans.find((b) => b.from < to && b.to > from && Math.min(b.to, to) - Math.max(b.from, from) >= 8);
+        const brk = spans.find((b) => b.from < to && b.to > from && Math.min(b.to, to) - Math.max(b.from, from) >= 3);
         slots.push(brk ? { kind: 'break', brk } : { kind: 'missing' });
       }
     }
@@ -96,7 +97,7 @@ function Timeline({ day }) {
         })}
         {screenshots.filter((s) => s.idle).map((s) => {
           const m = minuteOf(s.taken_at);
-          return <i key={s.id} className="tl-idle" style={{ left: pct(m - 5), width: w(m - 5, m + 5) }} />;
+          return <i key={s.id} className="tl-idle" style={{ left: pct(m - 3), width: w(m - 3, m + 3) }} />;
         })}
       </div>
       <div className="tl-axis tnum">{ticks.map((m) => <span key={m}>{hourLabel(m / 60)}</span>)}</div>
@@ -253,7 +254,7 @@ export default function Activity() {
                             }
                             const text = {
                               off: '', later: '',
-                              missing: 'No screenshot · app not running',
+                              missing: 'App not running',
                               break: s.brk?.source === 'tracker' ? 'Tracker closed · on break' : s.brk?.source === 'idle' ? 'Idle · short break' : s.brk?.type === 'lunch' ? 'Lunch · not captured' : 'Break · not captured',
                             }[s.kind];
                             return <div key={`${h}-${i}`} className={`activity-slot empty-slot ${s.kind}`}>{text}</div>;
@@ -279,7 +280,7 @@ export default function Activity() {
               <button className="btn" disabled={openIdx === 0} onClick={() => setOpen(shots[openIdx - 1].id)}>Previous</button>
               <button className="btn" disabled={openIdx === shots.length - 1} onClick={() => setOpen(shots[openIdx + 1].id)}>Next</button>
               <span className="muted small">
-                {openIdx + 1} of {shots.length} · activity {shots[openIdx].activity ?? '—'}% · deleted automatically after 30 days
+                {openIdx + 1} of {shots.length} · activity {shots[openIdx].activity ?? '—'}% · deleted automatically after 7 days
               </span>
               <div className="spacer" />
               {isManager && <button className="btn btn-danger" onClick={() => remove(shots[openIdx].id)}>Delete screenshot</button>}

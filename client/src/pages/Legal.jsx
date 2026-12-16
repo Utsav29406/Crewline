@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 
-const UPDATED = '23 November 2026';
+const UPDATED = '16 December 2026';
 const CONTACT = 'teamcrewline@gmail.com';
 
 function Section({ title, children }) {
@@ -50,14 +50,14 @@ function Privacy() {
         <ul>
           <li><b>You</b> can see your own records.</li>
           <li><b>Your company's admins and HR</b> can see the records of the staff in their company. Information never crosses between companies.</li>
-          <li><b>Service providers</b> that host and run Crewline for us: Vercel (website and servers), Neon (database), Vercel Blob (files and screenshots), Google (Sign in with Google) and Gmail (sending email). They process data only to provide their service to us.</li>
+          <li><b>Service providers</b> that host and run Crewline for us: Vercel (website and servers), Neon (database, including desktop tracker screenshots), Vercel Blob (files), Google (Sign in with Google) and Gmail (sending email). They process data only to provide their service to us.</li>
           <li><b>Authorities</b>, if the law requires us to.</li>
         </ul>
       </Section>
 
       <Section title="How long we keep it">
         <p>
-          Desktop tracker screenshots are deleted automatically after 30 days. Other records are kept while your company
+          Desktop tracker screenshots are deleted automatically after 7 days. Other records are kept while your company
           uses Crewline, so it can meet its payroll and record-keeping duties. When your company removes an employee,
           that employee's documents, screenshots and files are deleted; when a company stops using Crewline, its data
           is deleted on request.

@@ -94,7 +94,7 @@ export async function resetDemo(when = new Date()) {
 
   // 1. Clear what visitors added or changed. Uploaded files go from Blob storage too.
   const files = await db.all(
-    `SELECT blob_path FROM documents WHERE company_id = ? UNION ALL SELECT blob_path FROM screenshots WHERE company_id = ?
+    `SELECT blob_path FROM documents WHERE company_id = ? UNION ALL SELECT blob_path FROM screenshots WHERE company_id = ? AND blob_path IS NOT NULL
      UNION ALL SELECT blob_path FROM task_comments WHERE company_id = ? AND blob_path IS NOT NULL`, [cid, cid, cid]
   );
   if (files.length) await removeFiles(files.map((f) => f.blob_path)).catch((err) => console.error('demo blob clean-up failed', err.message));

@@ -297,7 +297,7 @@ router.delete('/:id', requireRole('admin'), async (req, res) => {
   // Their files go with them: documents, screenshots, and files on tasks assigned to them.
   const files = await db.all(
     `SELECT blob_path FROM documents WHERE user_id = ?
-     UNION ALL SELECT blob_path FROM screenshots WHERE user_id = ?
+     UNION ALL SELECT blob_path FROM screenshots WHERE user_id = ? AND blob_path IS NOT NULL
      UNION ALL SELECT c.blob_path FROM task_comments c JOIN tasks t ON t.id = c.task_id WHERE t.assignee_id = ? AND c.blob_path IS NOT NULL`,
     [id, id, id]
   );

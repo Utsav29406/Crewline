@@ -23,7 +23,7 @@
 | **Leave** | Casual, sick, earned, unpaid and comp-off leave, with half days, yearly quotas, carry-forward and balance checks. Sundays, holidays and the company's Saturdays off are skipped. |
 | **Payroll** | Monthly runs from attendance. Salary is pro-rated by payable days, then PF, professional tax and **income tax (TDS, new regime)** are deducted. HR can add a bonus or deduction per person, review the draft and publish it. Each employee gets an **emailed PDF payslip**, which also shows PAN, UAN, the masked bank account and leave left. |
 | **Tasks** | Admin, HR and team leads assign tasks with priority, due date and estimate. Time is logged from the desktop tracker. |
-| **Desktop tracker** | An Electron app (Windows, Linux) in `tracker/`. While someone is checked in it sends heartbeats, takes a screenshot every 15 minutes on Windows, starts a break after 6 idle minutes, and logs time to the current task. It updates itself. |
+| **Desktop tracker** | An Electron app (Windows, Linux) in `tracker/`. While someone is checked in it sends heartbeats, takes a screenshot every 5 minutes on Windows, starts a break after 6 idle minutes, and logs time to the current task. It updates itself. |
 | **Live map** | Where each person checked in today: on site, late, on a break, checked out. |
 | **Notice board** | Announcements, plus automatic posts for birthdays, work anniversaries, new joiners and holidays. |
 | **Activity history** | Who changed what and when: salaries, roles, attendance edits, leave decisions, payroll and settings. |

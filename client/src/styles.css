@@ -558,9 +558,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .activity-hours { display: grid; gap: 16px; margin-top: 20px; }
 .activity-hour { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 14px; align-items: start; }
 .activity-hour-label { display: grid; font-weight: 800; padding-top: 4px; }
-.activity-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.activity-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1180px) { .activity-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .activity-slot { position: relative; display: grid; gap: 6px; padding: 8px; border-radius: 14px; box-shadow: var(--soft-sm); min-width: 0; }
-.activity-slot.empty-slot { box-shadow: var(--inset); place-items: center; text-align: center; min-height: 110px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.activity-slot.empty-slot { box-shadow: var(--inset); place-items: center; text-align: center; min-height: 84px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .activity-slot.empty-slot.off, .activity-slot.empty-slot.later { box-shadow: none; }
 .activity-slot.empty-slot.break { color: var(--text-2); }
 .shot-img { aspect-ratio: 16 / 10; max-width: 100%; border-radius: 9px; overflow: hidden; background: var(--line); display: grid; place-items: center; }
@@ -572,7 +573,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .activity-meter i { display: block; height: 100%; border-radius: 3px; }
 @media (max-width: 900px) {
   .activity-layout { grid-template-columns: minmax(0, 1fr); }
-  .activity-stats, .activity-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .activity-hour { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .activity-hour-label { display: flex; gap: 8px; align-items: baseline; }
   .activity-slot.empty-slot.off, .activity-slot.empty-slot.later { display: none; }

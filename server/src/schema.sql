@@ -135,7 +135,8 @@ CREATE TABLE IF NOT EXISTS breaks (
   minutes INTEGER NOT NULL DEFAULT 0
 );
 
--- Desktop tracker: one screenshot per 15-minute block while an employee is checked in. Images live in Vercel Blob.
+-- Desktop tracker: one screenshot per 5-minute block while an employee is checked in. The image is stored in the row
+-- (Vercel Blob's free plan allows too few uploads a month); blob_path is only set on older screenshots kept in Blob.
 CREATE TABLE IF NOT EXISTS screenshots (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -441,3 +442,8 @@ ALTER TABLE payslips ADD COLUMN IF NOT EXISTS bank_account TEXT;
 ALTER TABLE payslips ADD COLUMN IF NOT EXISTS bank_ifsc TEXT;
 ALTER TABLE payslips ADD COLUMN IF NOT EXISTS pay_mode TEXT;
 ALTER TABLE payslips ADD COLUMN IF NOT EXISTS leave_balance JSONB;
+
+-- Tracker screenshots move from Vercel Blob into the database.
+ALTER TABLE screenshots ADD COLUMN IF NOT EXISTS image BYTEA;
+ALTER TABLE screenshots ADD COLUMN IF NOT EXISTS content_type TEXT;
+ALTER TABLE screenshots ALTER COLUMN blob_path DROP NOT NULL;

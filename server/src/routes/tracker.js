@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { del, get, put } from '@vercel/blob';
+import { del, get } from '@vercel/blob';
 import db, { getSettings } from '../db.js';
 import { isManager, MAX_SESSION_DAYS, signToken } from '../auth.js';
 import { emit } from '../events.js';
@@ -8,13 +8,14 @@ import { closeStaleBreaks } from './attendance.js';
 
 /**
  * Desktop tracker (tracker/ Electron app). While an employee is checked in and not on a break, the app sends a
- * heartbeat every minute and one screenshot per 15-minute block. If the app stays closed for 10 minutes the
+ * heartbeat every minute and one screenshot per 5-minute block. Screenshots are stored in the database and
+ * deleted after RETENTION_DAYS. If the app stays closed for 10 minutes the
  * employee goes on a break automatically; the break ends when the app comes back.
  */
 const router = Router();
 const AWAY_MINUTES = 10;
 const IDLE_MINUTES = 6;
-const RETENTION_DAYS = 30;
+const RETENTION_DAYS = 7;
 const MAX_SHOT_BYTES = 600 * 1024; // base64 adds a third, which keeps the request under the 1 MB body limit
 
 async function recomputeBreakMinutes(attendanceId) {
@@ -117,22 +118,19 @@ async function awayBreaks(userId = null) {
 }
 
 /**
- * Deletes screenshots older than 30 days, image files first. Runs at most every 6 hours per server instance and
- * at most 400 per run, so a backlog never holds up the request it runs in; later runs carry on.
+ * Deletes screenshots older than RETENTION_DAYS. Runs at most every 6 hours per server instance. Older screenshots
+ * may still have their image in Vercel Blob: those files go first.
  */
 let lastPurge = 0;
 export async function purgeOldScreenshots(when = Date.now()) {
   if (when - lastPurge < 6 * 60 * 60 * 1000) return;
   lastPurge = when;
-  for (let round = 0; round < 2; round++) {
-    const old = await db.all(
-      `SELECT id, blob_path FROM screenshots WHERE created_at < now() - make_interval(days => ?) ORDER BY id LIMIT 200`,
-      [RETENTION_DAYS]
-    );
-    if (!old.length) return;
-    await del(old.map((s) => s.blob_path));
-    await db.run('DELETE FROM screenshots WHERE id = ANY(?::int[])', [old.map((s) => s.id)]);
-  }
+  const inBlob = await db.all(
+    `SELECT blob_path FROM screenshots WHERE blob_path IS NOT NULL AND created_at < now() - make_interval(days => ?)`,
+    [RETENTION_DAYS]
+  );
+  if (inBlob.length) await del(inBlob.map((s) => s.blob_path));
+  await db.run('DELETE FROM screenshots WHERE created_at < now() - make_interval(days => ?)', [RETENTION_DAYS]);
 }
 
 /* ---------- Desktop app ---------- */
@@ -268,16 +266,12 @@ router.post('/screenshots', async (req, res) => {
   const record = await db.get('SELECT id FROM attendance WHERE user_id = ? AND date = ? AND check_out IS NULL', [req.user.id, now.date]);
   // A request straddling midnight (or a check-out landing in between) has no open record left to attach to.
   if (!record) return res.status(409).json({ error: 'Not capturing: you are not checked in', status: await status(req.user) });
-  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
-  const blob = await put(`c${req.user.company_id}/u${req.user.id}/${now.date}/${now.dateTime.slice(11).replace(/:/g, '')}.${ext}`, bytes, {
-    access: 'private', contentType: `image/${m[1]}`, addRandomSuffix: true,
-  });
   const pct = Number.isFinite(Number(activity)) ? Math.min(Math.max(Math.round(Number(activity)), 0), 100) : null;
   const task = taskId && await db.get('SELECT id FROM tasks WHERE id = ? AND assignee_id = ?', [Number(taskId) || 0, req.user.id]);
   const row = await db.get(
-    `INSERT INTO screenshots (company_id, user_id, attendance_id, taken_at, blob_path, bytes, activity, idle, task_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, taken_at, activity, idle, task_id`,
-    [req.user.company_id, req.user.id, record.id, now.dateTime, blob.pathname, bytes.length, pct, Boolean(idle), task?.id ?? null]
+    `INSERT INTO screenshots (company_id, user_id, attendance_id, taken_at, image, content_type, bytes, activity, idle, task_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, taken_at, activity, idle, task_id`,
+    [req.user.company_id, req.user.id, record.id, now.dateTime, bytes, `image/${m[1]}`, bytes.length, pct, Boolean(idle), task?.id ?? null]
   );
   await db.run('UPDATE users SET tracker_seen_at = ? WHERE id = ?', [now.dateTime, req.user.id]);
   res.status(201).json(row);
@@ -331,14 +325,15 @@ router.get('/day', async (req, res) => {
 });
 
 router.get('/screenshots/:id/image', async (req, res) => {
-  const shot = await db.get('SELECT user_id, blob_path FROM screenshots WHERE id = ? AND company_id = ?',
+  const shot = await db.get('SELECT user_id, image, content_type, blob_path FROM screenshots WHERE id = ? AND company_id = ?',
     [Number(req.params.id) || 0, req.user.company_id]);
   if (!shot || (!isManager(req.user) && shot.user_id !== req.user.id)) return res.status(404).json({ error: 'Screenshot not found' });
-  const file = await get(shot.blob_path, { access: 'private' });
-  if (!file || file.statusCode !== 200) return res.status(404).json({ error: 'Screenshot file is missing' });
-  res.set('Content-Type', file.blob.contentType || 'image/jpeg');
   res.set('Cache-Control', 'private, max-age=86400');
-  res.send(Buffer.from(await new Response(file.stream).arrayBuffer()));
+  if (shot.image) return res.type(shot.content_type || 'image/jpeg').send(shot.image);
+  // Older screenshots kept their image in Vercel Blob.
+  const file = shot.blob_path && await get(shot.blob_path, { access: 'private' });
+  if (!file || file.statusCode !== 200) return res.status(404).json({ error: 'Screenshot file is missing' });
+  res.type(file.blob.contentType || 'image/jpeg').send(Buffer.from(await new Response(file.stream).arrayBuffer()));
 });
 
 router.delete('/screenshots/:id', async (req, res) => {
@@ -346,7 +341,7 @@ router.delete('/screenshots/:id', async (req, res) => {
   const shot = await db.get('SELECT id, blob_path FROM screenshots WHERE id = ? AND company_id = ?',
     [Number(req.params.id) || 0, req.user.company_id]);
   if (!shot) return res.status(404).json({ error: 'Screenshot not found' });
-  await del(shot.blob_path);
+  if (shot.blob_path) await del(shot.blob_path);
   await db.run('DELETE FROM screenshots WHERE id = ?', [shot.id]);
   res.json({ ok: true });
 });

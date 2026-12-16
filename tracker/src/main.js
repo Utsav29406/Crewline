@@ -16,13 +16,14 @@ const path = require('node:path');
 const API = process.env.CREWLINE_API || 'https://getcrewline.vercel.app/api';
 const WEBSITE = process.env.CREWLINE_WEB || 'https://getcrewline.vercel.app';
 const HEARTBEAT_MS = 60 * 1000;
-const BLOCK_MS = 15 * 60 * 1000;
+const BLOCK_MS = 5 * 60 * 1000;
 const SAMPLE_MS = Math.min(5 * 1000, BLOCK_MS / 5);
 // Screenshots on Windows and macOS only; on Linux the tracker covers activity, breaks and idle time.
 const SCREENSHOTS = process.platform !== 'linux';
 // No mouse or keyboard for this long: the screenshot is marked idle and a short break starts on its own.
 const IDLE_SECONDS = 6 * 60;
-const MAX_UPLOAD_BYTES = 550 * 1024;
+// Screenshots are stored in the database: keep them small (about 60–100 KB at 1280 px).
+const MAX_UPLOAD_BYTES = 200 * 1024;
 const ICONS = path.join(__dirname, '..', 'build');
 
 // For local testing: a separate profile folder.
@@ -321,9 +322,9 @@ async function capture() {
     throw new Error('The screenshot came out blank. Give Crewline Tracker screen recording permission.');
   }
   if (img.getSize().width > 1280) img = img.resize({ width: 1280, quality: 'good' });
-  let quality = 62;
+  let quality = 50;
   let jpeg = img.toJPEG(quality);
-  while (jpeg.length > MAX_UPLOAD_BYTES && quality > 25) jpeg = img.toJPEG((quality -= 12));
+  while (jpeg.length > MAX_UPLOAD_BYTES && quality > 20) jpeg = img.toJPEG((quality -= 10));
 
   const idle = idleSeconds() >= IDLE_SECONDS;
   const dataUrl = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
