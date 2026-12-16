@@ -2,7 +2,7 @@ const {
   app, BrowserWindow, Tray, Menu, desktopCapturer, dialog, ipcMain, nativeImage,
   powerMonitor, safeStorage, screen, shell, systemPreferences,
 } = require('electron');
-const { execFile } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
 const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,8 +27,75 @@ const ICONS = path.join(__dirname, '..', 'build');
 
 // For local testing: a separate profile folder.
 if (process.env.CREWLINE_PROFILE) app.setPath('userData', process.env.CREWLINE_PROFILE);
-// A second copy hands over to the running one (second-instance) and exits before doing anything else.
-if (!app.requestSingleInstanceLock()) app.exit(0);
+/* ---------- Replacing an old portable (zip) copy on Windows ---------- */
+// Before Setup.exe existed (1.0.x) the tracker came as a zip that ran from any folder and can't update itself.
+// When the installed tracker finds one of those, it closes it, takes over and deletes its folder.
+const UNINSTALLER = 'Uninstall Crewline Tracker.exe';
+const isInstalledCopy = (dir) => fs.existsSync(path.join(dir, UNINSTALLER));
+// Only these files come out of the zip; a folder holding anything else (say, Downloads) is never deleted.
+const ZIP_FILE = /^(Crewline Tracker\.exe|resources|locales|swiftshader|LICENSE.*|version|.*\.(dll|pak|bin|dat|json))$/i;
+function isPortableCopy(dir) {
+  try {
+    if (!dir || path.resolve(dir) === path.dirname(process.execPath) || isInstalledCopy(dir)) return false;
+    if (!fs.existsSync(path.join(dir, 'Crewline Tracker.exe')) || !fs.existsSync(path.join(dir, 'resources', 'app.asar'))) return false;
+    return fs.readdirSync(dir).every((f) => ZIP_FILE.test(f));
+  } catch {
+    return false;
+  }
+}
+
+/** Closes running portable copies (not other installed ones) and returns their folders. */
+function closePortableCopies() {
+  if (process.platform !== 'win32' || !app.isPackaged || !isInstalledCopy(path.dirname(process.execPath))) return [];
+  const script = `
+    $mine = $env:CREWLINE_SELF
+    $found = Get-Process -Name 'Crewline Tracker' -ErrorAction SilentlyContinue |
+      Where-Object { $_.Path -and $_.Path -ne $mine -and -not (Test-Path (Join-Path (Split-Path $_.Path) '${UNINSTALLER}')) }
+    $dirs = $found | ForEach-Object { Split-Path $_.Path } | Sort-Object -Unique
+    $found | Stop-Process -Force -ErrorAction SilentlyContinue
+    $found | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
+    $dirs`;
+  try {
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      env: { ...process.env, CREWLINE_SELF: process.execPath }, encoding: 'utf8', timeout: 15000, windowsHide: true,
+    });
+    return out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  } catch (err) {
+    console.error('could not close the old copy:', err.message);
+    return [];
+  }
+}
+
+/** Deletes old portable copies: ones just closed, and any that "start with the computer" still points at. */
+function removePortableCopies(closed) {
+  if (process.platform !== 'win32' || !app.isPackaged || !isInstalledCopy(path.dirname(process.execPath))) return;
+  const dirs = new Set(closed);
+  for (const item of app.getLoginItemSettings().launchItems || []) {
+    if (item.path && path.resolve(item.path) !== path.resolve(process.execPath) && isPortableCopy(path.dirname(item.path))) {
+      dirs.add(path.dirname(item.path));
+      app.setLoginItemSettings({ openAtLogin: false, name: item.name, path: item.path });
+    }
+  }
+  for (const dir of dirs) {
+    if (!isPortableCopy(dir)) continue;
+    // The old copy may take a moment to let go of its files after being closed.
+    fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }, (err) => {
+      if (err) console.error('could not delete the old copy:', err.message);
+    });
+  }
+}
+
+const tookOver = process.argv.filter((a) => a.startsWith('--replaced=')).map((a) => a.slice('--replaced='.length));
+// A second copy hands over to the running one (second-instance) and exits before doing anything else,
+// unless the running one is an old portable copy: then it's closed and this one starts again in its place.
+if (!app.requestSingleInstanceLock()) {
+  const closed = tookOver.length ? [] : closePortableCopies();
+  if (closed.length) {
+    const args = process.argv.slice(1).filter((a) => !a.startsWith('--replaced='));
+    app.relaunch({ args: [...args, ...closed.map((d) => `--replaced=${d}`)] });
+  }
+  app.exit(0);
+}
 
 let win = null;
 let tray = null;
@@ -529,6 +596,7 @@ app.whenReady().then(() => {
   tray.on('click', showWindow);
 
   ensureShortcuts();
+  removePortableCopies(tookOver);
   session = loadSession();
   loadTask();
   newBlock(Date.now());
@@ -537,7 +605,7 @@ app.whenReady().then(() => {
   if (!atLogin || !session) createWindow();
   updateTray();
   // Keep "start with the computer" pointing at this copy (an install replaces an older zip copy, for example).
-  if (session) {
+  if (session || tookOver.length) {
     try { enableAutoStart(); } catch (err) { console.error('autostart failed:', err.message); }
   }
   setupUpdates();
