@@ -178,8 +178,12 @@ h3 { font-size: 15px; font-weight: 700; }
 .nav-link .nav-icon {
   width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px;
   box-shadow: var(--soft-sm); color: var(--text-2); flex-shrink: 0;
+  position: relative; isolation: isolate; transition: color 0.3s ease, box-shadow 0.3s ease;
 }
-.nav-link.active .nav-icon { background: var(--gradient); color: #fff; box-shadow: none; }
+/* The purple tile is a layer that fades in, so it can cross-fade between menu items (a gradient can't transition). */
+.nav-link .nav-icon::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--gradient); opacity: 0; transition: opacity 0.3s ease; }
+.nav-link.active .nav-icon { color: #fff; box-shadow: none; }
+.nav-link.active .nav-icon::before { opacity: 1; }
 .sidebar-foot { margin-top: auto; }
 
 .main { padding: 26px 34px 40px 14px; min-width: 0; }
@@ -820,4 +824,29 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; curso
 @keyframes fade-late { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .shell-enter .sidebar, .shell-enter .tabbar, .shell-enter .topbar, .main > * { animation: none !important; }
+}
+
+/* ---------- Gliding highlight (glide.js) ----------
+   Each button group (sidebar menu, phone tab bar, in-page tabs) draws one highlight as its ::before and slides it to
+   the pressed button; the buttons only change colour. Until glide.js has placed it, the old per-button look stays. */
+.tabs { position: relative; }
+.nav-link, .tab, .tab-item { position: relative; z-index: 1; }
+.tab, .tab-item { transition: color 0.3s ease; }
+[data-glide]::before {
+  content: ''; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+  width: var(--glide-w); height: var(--glide-h); transform: translate(var(--glide-x), var(--glide-y));
+  transition: transform 0.42s cubic-bezier(.3, 1.25, .45, 1), width 0.42s cubic-bezier(.3, 1.25, .45, 1), height 0.42s cubic-bezier(.3, 1.25, .45, 1);
+}
+[data-glide='jump']::before { transition: none; }
+.sidebar[data-glide]::before { border-radius: var(--radius-sm); background: var(--surface-raised); box-shadow: var(--soft-sm); }
+.sidebar[data-glide] .nav-link.active { background: transparent; box-shadow: none; }
+.tabs[data-glide]::before { border-radius: 12px; background: var(--surface-raised); box-shadow: var(--soft-sm); }
+.tabs[data-glide] .tab.active { background: transparent; box-shadow: none; }
+.tabbar[data-glide]::before { border-radius: 14px; background: var(--accent-soft); }
+.tabbar[data-glide] .tab-item.active { background: transparent; }
+.tabbar[data-glide] .tab-item.active svg { animation: tab-hop 0.42s cubic-bezier(.3, 1.25, .45, 1); }
+@keyframes tab-hop { 40% { transform: translateY(-3px) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-glide]::before, .nav-link .nav-icon, .nav-link .nav-icon::before, .tab, .tab-item { transition: none !important; }
+  .tabbar[data-glide] .tab-item.active svg { animation: none; }
 }

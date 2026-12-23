@@ -7,8 +7,11 @@ import { AppProvider } from './context.jsx';
 import App from './App.jsx';
 import Splash from './components/Splash.jsx';
 import { setupBackButton } from './native.js';
+import { startGlide } from './glide.js';
 
 setupBackButton();
+// Menus, the phone tab bar and in-page tabs: the highlight glides to the pressed button.
+startGlide();
 
 // Android/Chrome offers "install this app" once, early; keep the offer for the install card (components/InstallAppCard.jsx).
 window.addEventListener('beforeinstallprompt', (e) => {
