@@ -7,6 +7,7 @@ import Documents from '../components/Documents.jsx';
 import TwoStepCard from '../components/TwoStepCard.jsx';
 import { Avatar, Badge, Field, PageHead } from '../components/ui.jsx';
 import { fmtDate } from '../format.js';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function Profile() {
   const { user, refreshUser, toast, isManager } = useApp();
@@ -106,8 +107,8 @@ export default function Profile() {
           <form className="card stack" onSubmit={changePassword}>
             <h2>{user.has_password === false ? 'Set a password' : 'Change password'}</h2>
             {user.has_password === false && <p className="small muted" style={{ margin: 0 }}>You signed up with Google. Set a password to also sign in with your email, for example in the desktop tracker.</p>}
-            {user.has_password !== false && <Field label="Current password"><input type="password" className="input" autoComplete="current-password" value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} /></Field>}
-            <Field label="New password"><input type="password" className="input" autoComplete="new-password" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} /></Field>
+            {user.has_password !== false && <Field label="Current password"><PasswordInput autoComplete="current-password" value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} /></Field>}
+            <Field label="New password"><PasswordInput autoComplete="new-password" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} /></Field>
             <button className="btn" disabled={(user.has_password !== false && !pw.current) || pw.next.length < 8}>Update password</button>
           </form>
           )}

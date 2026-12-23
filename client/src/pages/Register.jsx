@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import AuthLayout, { MorphLink } from '../components/AuthLayout.jsx';
 import LogoPicker from '../components/LogoPicker.jsx';
 import { Field } from '../components/ui.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 const browserZone = () => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'; } catch { return 'Asia/Kolkata'; }
@@ -99,7 +100,7 @@ export default function Register() {
             <input className="input" type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
           </Field>
           <Field label="Password">
-            <input className="input" type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required minLength={8} placeholder="At least 8 characters" />
+            <PasswordInput value={form.password} onChange={set('password')} autoComplete="new-password" required minLength={8} placeholder="At least 8 characters" />
           </Field>
           <Field label="Company timezone">
             <select className="input" value={form.timezone} onChange={set('timezone')}>

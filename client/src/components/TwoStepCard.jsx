@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useApp } from '../context.jsx';
 import Icon from './Icon.jsx';
 import { Badge, Field } from './ui.jsx';
+import PasswordInput from './PasswordInput.jsx';
 
 const rememberDevice = (device) => { try { if (device) localStorage.setItem('crewline.device', device); } catch { /* private window */ } };
 const groups = (key) => key.replace(/(.{4})/g, '$1 ').trim();
@@ -150,7 +151,7 @@ export default function TwoStepCard({ required = false }) {
       ) : stage === 'off' ? (
         <>
           <Field label={usesApp ? 'Your password, or a code from the app' : 'Your password'}>
-            <input type="password" className="input" autoFocus value={value} onChange={(e) => setValue(e.target.value)} autoComplete="current-password" />
+            <PasswordInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} autoComplete="current-password" />
           </Field>
           <div className="row wrap" style={{ gap: 10 }}>
             <button className="btn btn-danger" disabled={busy || !value} onClick={disable}>Turn off</button>

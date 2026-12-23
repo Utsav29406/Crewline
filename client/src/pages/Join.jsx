@@ -5,6 +5,7 @@ import { GoogleMark } from './Login.jsx';
 import Icon from '../components/Icon.jsx';
 import AuthLayout, { MorphLink } from '../components/AuthLayout.jsx';
 import { Field } from '../components/ui.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 const JOIN_STEPS = [
   { icon: 'send', title: 'Confirm your email', text: 'We email you a 6-digit code, or use Continue with Google.' },
@@ -120,7 +121,7 @@ export default function Join() {
                 </Field>
                 <Field label="Full name"><input className="input" autoComplete="name" value={form.name} onChange={set('name')} required /></Field>
                 <Field label="Choose a password">
-                  <input className="input" type="password" autoComplete="new-password" minLength={8} value={form.password} onChange={set('password')} placeholder="At least 8 characters" required />
+                  <PasswordInput autoComplete="new-password" minLength={8} value={form.password} onChange={set('password')} placeholder="At least 8 characters" required />
                 </Field>
                 {error && <div className="badge badge-bad" style={{ textTransform: 'none' }}>{error}</div>}
                 {note && <div className="badge badge-good" style={{ textTransform: 'none' }}>{note}</div>}

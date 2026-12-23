@@ -5,6 +5,7 @@ import { useApp } from '../context.jsx';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { Field, Loading } from '../components/ui.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 /** Opened from an HR invite email: choose a password and you're signed in. */
 export default function Invite() {
@@ -51,10 +52,10 @@ export default function Invite() {
             <p className="muted" style={{ marginTop: 4 }}>Hi {info.name}, choose a password for <b>{info.email}</b>.</p>
             <form className="stack" style={{ marginTop: 22 }} onSubmit={submit}>
               <Field label="New password">
-                <input className="input" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoFocus required />
+                <PasswordInput autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoFocus required />
               </Field>
               <Field label="Type it again">
-                <input className="input" type="password" autoComplete="new-password" minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+                <PasswordInput autoComplete="new-password" minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
               </Field>
               {error && <div className="badge badge-bad" style={{ textTransform: 'none' }}>{error}</div>}
               <button className="btn btn-primary btn-lg btn-block" disabled={busy}>

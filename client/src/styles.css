@@ -856,3 +856,91 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; curso
 .setup-key { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; word-break: break-all; padding: 10px 12px; border-radius: 12px; box-shadow: var(--inset); }
 .backup-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 14px; border-radius: var(--radius-sm); box-shadow: var(--inset); }
 .backup-codes code { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-align: center; padding: 4px; }
+
+/* ---------- Password box with an animated show/hide eye (PasswordInput.jsx) ---------- */
+.pw-field { position: relative; }
+.pw-field .input { padding-right: 56px; }
+.pw-field.bad .input { box-shadow: var(--inset), 0 0 0 3px var(--bad-soft); }
+.pw-field.masking .input { color: transparent; caret-color: transparent; }
+.pw-reveal { position: absolute; left: 0; top: 0; bottom: 0; right: 56px; padding: 12px 15px; white-space: pre; overflow: hidden; pointer-events: none; display: flex; align-items: center; perspective: 300px; color: var(--text); }
+.pw-reveal span { display: inline-block; white-space: pre; }
+.pw-reveal .pw-dot { font-size: 0.8em; letter-spacing: 2px; }
+.pw-reveal .pw-flip { animation: pw-flip .32s cubic-bezier(.3,1.55,.5,1) both; }
+@keyframes pw-flip { 0% { transform: rotateX(90deg) translateY(-6px); color: var(--accent-2); } 55% { color: var(--accent); } 100% { transform: none; color: var(--text); } }
+.pw-eye { position: absolute; right: 6px; top: 50%; translate: 0 -50%; width: 38px; height: 38px; border: 0; padding: 0; border-radius: 50%; background: var(--surface); box-shadow: var(--soft-sm); color: var(--text-2); cursor: pointer; display: grid; place-items: center; transition: color .25s, box-shadow .2s; }
+.pw-eye:hover, .pw-eye[aria-pressed='true'] { color: var(--accent); }
+.pw-eye:active { box-shadow: var(--inset); }
+.pw-eye:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 1px; }
+.pw-eye::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; pointer-events: none; }
+.pw-eye.pop { animation: pw-pop .5s cubic-bezier(.3,1.55,.5,1); }
+.pw-eye.pop::after { animation: pw-ring .55s ease-out; }
+@keyframes pw-pop { 0% { scale: 1; } 25% { scale: .82; } 60% { scale: 1.14; } 100% { scale: 1; } }
+@keyframes pw-ring { 0% { opacity: .7; scale: 1; } 100% { opacity: 0; scale: 1.9; } }
+.pw-eye-ic { width: 22px; height: 22px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pw-ball { transform-origin: 12px 12px; transform: scaleY(.06); opacity: 0; transition: transform .45s cubic-bezier(.3,1.55,.5,1), opacity .15s; }
+.pw-lashes { transform-origin: 12px 12px; transition: transform .3s, opacity .25s; }
+.pw-pupil { transition: transform .14s ease-out; }
+.pw-pupil circle { fill: currentColor; stroke: none; }
+.pw-pupil .pw-glint { fill: var(--surface); }
+.pw-eye[aria-pressed='true'] .pw-ball { transform: none; opacity: 1; }
+.pw-eye[aria-pressed='true'] .pw-lashes { opacity: 0; transform: translateY(-4px) scaleY(.3); }
+.pw-eye.blink .pw-ball { animation: pw-blink .2s ease-in-out; }
+.pw-eye.wince .pw-ball, .pw-eye.wince .pw-lashes { animation: pw-wince .5s ease-in-out; }
+@keyframes pw-blink { 50% { transform: scaleY(.08); } }
+@keyframes pw-wince { 0%, 100% { rotate: 0deg; } 20% { rotate: -14deg; } 40% { rotate: 12deg; } 60% { rotate: -8deg; } 80% { rotate: 5deg; } }
+.pw-spark { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--gradient); opacity: 0; pointer-events: none; }
+.pw-eye.burst .pw-spark { animation: pw-spark .55s ease-out both; }
+@keyframes pw-spark { 0% { opacity: 1; transform: rotate(var(--r)) translateY(-14px) scale(1); } 100% { opacity: 0; transform: rotate(var(--r)) translateY(-30px) scale(.2); } }
+
+/* ---------- Animated sign-in (Login.jsx) ---------- */
+.auth-card { position: relative; overflow: hidden; isolation: isolate; }
+.auth-card.shake { animation: auth-shake .5s cubic-bezier(.36,.07,.19,.97); }
+@keyframes auth-shake { 10%, 90% { translate: -2px; } 20%, 80% { translate: 4px; } 30%, 50%, 70% { translate: -9px; } 40%, 60% { translate: 9px; } }
+.auth-error { animation: auth-error-in .4s cubic-bezier(.3,1.55,.5,1); }
+@keyframes auth-error-in { from { opacity: 0; translate: 0 -8px; } }
+.go { position: relative; overflow: hidden; height: 54px; justify-self: center; align-self: center; transition: width .5s cubic-bezier(.65,0,.35,1), border-radius .5s, padding .5s, transform .12s, box-shadow .2s; }
+.go::before { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-20deg); transition: left .7s; }
+.go:hover:not(.load):not(:disabled)::before { left: 120%; }
+.go::after { content: ''; position: absolute; inset: 0; background: var(--good); opacity: 0; transition: opacity .3s; }
+.go.ok::after { opacity: 1; }
+.go.load { border-radius: 27px; padding-left: 0; padding-right: 0; cursor: default; transform: none; }
+.go-label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; transition: opacity .2s, scale .3s; }
+.go.load .go-label { opacity: 0; scale: .6; }
+.go-ic { position: absolute; z-index: 2; width: 34px; height: 34px; left: 50%; top: 50%; translate: -50% -50%; opacity: 0; transition: opacity .2s; }
+.go.load .go-ic { opacity: 1; transition-delay: .3s; }
+.go-ring { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100.6; stroke-dashoffset: 68; transform-origin: 20px 20px; animation: go-spin .75s linear infinite; transition: stroke-dashoffset .35s, opacity .3s; }
+.go.ok .go-ring { animation-play-state: paused; stroke-dashoffset: 0; opacity: .3; }
+.go-tick { fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 26; stroke-dashoffset: 26; transition: stroke-dashoffset .45s .15s cubic-bezier(.65,0,.35,1); }
+.go.ok .go-tick { stroke-dashoffset: 0; }
+.go.ok { animation: go-okpop .5s .15s cubic-bezier(.3,1.55,.5,1); }
+@keyframes go-okpop { 50% { scale: 1.15; } }
+@keyframes go-spin { to { rotate: 360deg; } }
+.go-ripple { position: absolute; z-index: 1; width: 20px; height: 20px; margin: -10px; border-radius: 50%; background: rgba(255,255,255,.45); pointer-events: none; animation: go-ripple .6s ease-out forwards; }
+@keyframes go-ripple { to { scale: 22; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pw-eye, .pw-eye *, .pw-reveal *, .auth-card, .auth-error, .go, .go * { animation: none !important; transition: none !important; }
+  .go-ring { stroke-dashoffset: 60; }
+}
+
+/* ---------- Welcome screen after signing in (soft, in the site's colours) ---------- */
+.auth.auth-away, .auth-solo.auth-away { transition: opacity .7s ease, filter .7s ease, scale .9s cubic-bezier(.2, .8, .2, 1); opacity: 0; filter: blur(10px); scale: .97; pointer-events: none; }
+.wb { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--bg); pointer-events: none; animation: wb-in .6s ease-out both; }
+.wb.leave { animation: wb-out .6s ease-in both; }
+.wb-box { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 24px; }
+.wb.leave .wb-box { animation: wb-leave .6s ease-in both; }
+.wb-av { position: relative; width: 148px; height: 148px; margin-bottom: 22px; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--inset); animation: wb-pop .7s cubic-bezier(.3, 1.4, .5, 1) .15s both; }
+.wb-ring { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); rotate: -90deg; }
+.wb-ring circle { fill: none; stroke: url(#wb-grad); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: wb-draw 1s cubic-bezier(.65, 0, .35, 1) .45s both; }
+.wb-face { width: 120px; height: 120px; border-radius: 50%; background: var(--surface-raised, var(--bg)); box-shadow: var(--soft); display: grid; place-items: center; font-size: 42px; font-weight: 800; letter-spacing: -.02em; }
+.wb-face span { background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wb-ok { position: absolute; right: 6px; bottom: 6px; width: 38px; height: 38px; border-radius: 50%; background: var(--good); border: 4px solid var(--bg); display: grid; place-items: center; box-shadow: var(--soft-sm); animation: wb-pop .5s cubic-bezier(.3, 1.6, .5, 1) 1.15s both; }
+.wb-ok svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; animation: wb-draw .4s ease-out 1.4s both; }
+.wb h1 { margin: 0; font-size: clamp(30px, 5vw, 46px); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; color: var(--text); animation: wb-rise .7s cubic-bezier(.2, .8, .2, 1) .55s both; }
+.wb p { margin: 0; color: var(--muted); font-size: 16px; font-weight: 500; animation: wb-rise .7s cubic-bezier(.2, .8, .2, 1) .7s both; }
+@keyframes wb-in { from { opacity: 0; } }
+@keyframes wb-out { to { opacity: 0; visibility: hidden; } }
+@keyframes wb-leave { to { transform: scale(1.03); filter: blur(6px); opacity: 0; } }
+@keyframes wb-pop { from { opacity: 0; scale: .6; } }
+@keyframes wb-draw { to { stroke-dashoffset: 0; } }
+@keyframes wb-rise { from { opacity: 0; translate: 0 14px; } }
+@media (prefers-reduced-motion: reduce) { .wb { display: none; } }

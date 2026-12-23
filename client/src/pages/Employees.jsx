@@ -6,6 +6,7 @@ import FaceCapture from '../components/FaceCapture.jsx';
 import Documents from '../components/Documents.jsx';
 import { Badge, Field, Modal, PageHead, Who } from '../components/ui.jsx';
 import { fmtDate, fmtMoney } from '../format.js';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 const EMPTY = { emp_code: '', name: '', email: '', role: 'employee', department_id: '', geofence_id: '', designation: '', phone: '', joined_on: '', birth_date: '', salary: '', status: 'active', reports_to: '', password: '', pan: '', uan: '', bank_name: '', bank_account: '', bank_ifsc: '', pay_mode: 'bank' };
 
@@ -81,7 +82,7 @@ function EmployeeForm({ initial, departments, geofences, onClose, onSaved }) {
         </Field>
         {editing ? (
           <Field label="Reset password">
-            <input className="input" type="password" value={form.password} onChange={set('password')} placeholder="Leave blank to keep" />
+            <PasswordInput value={form.password} onChange={set('password')} placeholder="Leave blank to keep" />
           </Field>
         ) : (
           <Field label="How they sign in">
@@ -93,7 +94,7 @@ function EmployeeForm({ initial, departments, geofences, onClose, onSaved }) {
         )}
         {!editing && !invite && (
           <Field label="Password">
-            <input className="input" type="password" value={form.password} onChange={set('password')} placeholder="Default: welcome123" />
+            <PasswordInput value={form.password} onChange={set('password')} placeholder="Default: welcome123" />
           </Field>
         )}
       </div>

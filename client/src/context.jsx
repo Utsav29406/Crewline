@@ -142,16 +142,22 @@ export function AppProvider({ children }) {
       { duration: 260, easing: 'ease-in', fill: 'forwards' }
     ).finished.catch(() => {});
   };
+  // The sign-in page can play a short welcome (tick, then "Welcome back") before the app comes in.
+  const signInIntro = useRef(null);
+  const setSignInIntro = useCallback((fn) => { signInIntro.current = fn; }, []);
   const startSession = async ({ token, user }) => {
     setToken(token);
-    await leaveAuth();
+    // The intro returns true when it has already covered the sign-in screen itself.
+    let covered = false;
+    try { covered = Boolean(await signInIntro.current?.(user)); } catch { /* the welcome is only decoration */ }
+    if (!covered) await leaveAuth();
     setUser(user);
   };
-  // Two-step sign-in: a remembered device skips the emailed code for 30 days.
+  // Two-step sign-in: a remembered device skips the code for 30 days.
   const DEVICE_KEY = 'crewline.device';
   const readDevice = () => { try { return localStorage.getItem(DEVICE_KEY) || undefined; } catch { return undefined; } };
   const saveDevice = (device) => { try { if (device) localStorage.setItem(DEVICE_KEY, device); } catch { /* private window */ } };
-  /** Signs in, or returns { twoStep, ticket, email } when an emailed code is needed first. */
+  /** Signs in, or returns { twoStep, method, ticket, email } when a code (app or emailed) is needed first. */
   const login = async (email, password) => {
     const r = await api.post('/auth/login', { email, password, device: readDevice() });
     if (r.twoStep) return r;
@@ -164,7 +170,12 @@ export function AppProvider({ children }) {
     await startSession(r);
   };
   /** Sign in with Google: the server hands back a short-lived ticket in the page address after Google's sign-in. */
-  const finishGoogle = async (ticket) => startSession(await api.post('/auth/google/finish', { ticket }));
+  const finishGoogle = async (ticket) => {
+    const r = await api.post('/auth/google/finish', { ticket, device: readDevice() });
+    if (r.twoStep) return r;
+    await startSession(r);
+    return null;
+  };
   /** HR invite: choose a password from the emailed link, then you're signed in. */
   const acceptInvite = async (token, password) => startSession(await api.post('/auth/invite', { token, password }));
   const register = async (form) => startSession(await api.post('/auth/register', form));
@@ -188,7 +199,7 @@ export function AppProvider({ children }) {
 
   return (
     <AppContext.Provider
-      value={{ user, booting, login, verifyCode, finishGoogle, acceptInvite, register, logout, refreshUser, toast, isDark, toggleTheme, isManager, subscribe, unread, setUnread, live }}
+      value={{ user, booting, setSignInIntro, login, verifyCode, finishGoogle, acceptInvite, register, logout, refreshUser, toast, isDark, toggleTheme, isManager, subscribe, unread, setUnread, live }}
     >
       {children}
       <div className="toasts" role="status">
