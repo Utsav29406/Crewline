@@ -23,6 +23,7 @@ import Legal from './pages/Legal.jsx';
 import Join from './pages/Join.jsx';
 import Invite from './pages/Invite.jsx';
 import History from './pages/History.jsx';
+import TwoStepCard from './components/TwoStepCard.jsx';
 
 /** An invite opened in a browser where someone is already signed in: offer to sign out first, keeping the link. */
 function InviteWhileSignedIn() {
@@ -41,6 +42,25 @@ function InviteWhileSignedIn() {
   );
 }
 
+/** The company requires two-step sign-in and this person hasn't set it up: that comes first (the server agrees). */
+function TwoStepRequired() {
+  const { user, logout } = useApp();
+  return (
+    <div className="auth-solo">
+      <div className="stack" style={{ width: 'min(520px, 100%)' }}>
+        <div className="card stack" style={{ padding: 28 }}>
+          <h2 style={{ fontSize: 22, margin: 0 }}>One more step, {user.name.split(' ')[0]}</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            {user.company_name} asks everyone in your role to use two-step sign-in. Set it up once, then Crewline opens as usual.
+          </p>
+        </div>
+        <TwoStepCard required />
+        <button className="btn" style={{ alignSelf: 'center' }} onClick={() => logout()}>Sign out</button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const { user, booting, isManager } = useApp();
   if (booting) return <Loading />;
@@ -54,6 +74,15 @@ export default function App() {
         <Route path="/privacy" element={<Legal page="privacy" />} />
         <Route path="/terms" element={<Legal page="terms" />} />
         <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  }
+  if (user.two_step_required && !user.two_step) {
+    return (
+      <Routes>
+        <Route path="/privacy" element={<Legal page="privacy" />} />
+        <Route path="/terms" element={<Legal page="terms" />} />
+        <Route path="*" element={<TwoStepRequired />} />
       </Routes>
     );
   }

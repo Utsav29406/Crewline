@@ -158,6 +158,18 @@ export default function Settings() {
                 <Switch on={settings[k] === '1'} onChange={(v) => isAdmin && setSettings((s) => ({ ...s, [k]: v ? '1' : '0' }))} label={title} />
               </div>
             ))}
+            <div className="check-item">
+              <div style={{ flex: 1 }}>
+                <b>Two-step sign-in</b>
+                <div className="small muted">Who must use a code from an authenticator app or email after their password. Anyone can still turn it on in their profile.</div>
+              </div>
+              <select className="input" style={{ width: 'auto', maxWidth: '100%' }} aria-label="Who must use two-step sign-in"
+                value={settings.two_step_required || 'off'} disabled={!isAdmin || settings.is_demo} onChange={set('two_step_required')}>
+                <option value="off">Optional for everyone</option>
+                <option value="managers">Required for admins and HR</option>
+                <option value="everyone">Required for everyone</option>
+              </select>
+            </div>
             {isAdmin && (
               <button className="btn btn-primary" style={{ alignSelf: 'flex-end' }} onClick={() => run(() => api.put('/settings', settings), 'Settings saved', load)}>
                 Save policy

@@ -225,6 +225,17 @@ export default function Employees() {
       toast(err.message, 'error');
     }
   };
+  // Lost phone or backup codes: two-step goes off so they can sign in with their password and set it up again.
+  const resetTwoStep = async (e) => {
+    if (!confirm(`Turn off two-step sign-in for ${e.name}? They'll sign in with just their password and can set it up again.`)) return;
+    try {
+      await api.del(`/employees/${e.id}/two-step`);
+      toast('Two-step sign-in reset');
+      load();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
   const act = async (fn, msg) => {
     try {
       await fn();
@@ -303,6 +314,9 @@ export default function Employees() {
                       <button className="btn btn-icon" title="Documents" aria-label={`Documents of ${e.name}`} onClick={() => setDocsFor(e)}><Icon name="file" size={17} /></button>
                       <button className="btn btn-icon" title="Enroll face" aria-label="Enroll face" onClick={() => setEnrolling(e)}><Icon name="face" size={17} /></button>
                       {e.face_enrolled && <button className="btn btn-icon" title="Reset face" aria-label="Reset face" onClick={() => resetFace(e)}><Icon name="refresh" size={17} /></button>}
+                      {e.two_step && (user.role === 'admin' || e.role === 'employee' || e.id === user.id) && (
+                        <button className="btn btn-icon" title="Reset two-step sign-in" aria-label={`Reset two-step sign-in for ${e.name}`} onClick={() => resetTwoStep(e)}><Icon name="shield" size={17} /></button>
+                      )}
                       {(user.role === 'admin' || e.role !== 'admin') && (
                         <button className="btn btn-icon" title="Edit" aria-label="Edit" onClick={() => setEditing(e)}><Icon name="edit" size={17} /></button>
                       )}

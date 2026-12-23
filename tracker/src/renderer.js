@@ -182,9 +182,9 @@ function render(s) {
   }
 }
 
-// Two-step sign-in: after the password, admins enter the code Crewline emailed them.
+// Two-step sign-in: after the password, a code from the authenticator app (or a backup code), or the emailed code.
 let awaitingCode = false;
-function showCodeStep(on, email) {
+function showCodeStep(on, email, method) {
   awaitingCode = on;
   $('creds').hidden = on;
   $('code-step').hidden = !on;
@@ -193,7 +193,12 @@ function showCodeStep(on, email) {
   $('code').required = on;
   $('code').value = '';
   if (on) {
-    $('code-sent').textContent = `We emailed a 6-digit code to ${email}. It works for 10 minutes.`;
+    const app = method === 'app';
+    $('code-sent').textContent = app
+      ? 'Enter the 6-digit code from your authenticator app, or one of your backup codes.'
+      : `We emailed a 6-digit code to ${email}. It works for 10 minutes.`;
+    $('code').maxLength = app ? 9 : 6;
+    $('code').inputMode = app ? 'text' : 'numeric';
     $('code').focus();
   }
   $('signin-btn').textContent = on ? 'Verify' : 'Sign in';
@@ -224,7 +229,7 @@ $('signin').addEventListener('submit', async (e) => {
     if (r.restart) showCodeStep(false);
   } else if (r.twoStep) {
     $('error').hidden = true;
-    showCodeStep(true, r.email);
+    showCodeStep(true, r.email, r.method);
   } else {
     $('password').value = '';
     showCodeStep(false);

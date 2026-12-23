@@ -4,75 +4,9 @@ import { useApp } from '../context.jsx';
 import Icon from '../components/Icon.jsx';
 import FaceCapture from '../components/FaceCapture.jsx';
 import Documents from '../components/Documents.jsx';
+import TwoStepCard from '../components/TwoStepCard.jsx';
 import { Avatar, Badge, Field, PageHead } from '../components/ui.jsx';
 import { fmtDate } from '../format.js';
-
-/** Admins: two-step sign-in (a code emailed at each sign-in on a new device). */
-function TwoStep() {
-  const { user, refreshUser, toast } = useApp();
-  const [stage, setStage] = useState(null); // null | 'code' | 'off'
-  const [value, setValue] = useState('');
-  const [sentTo, setSentTo] = useState('');
-  const [busy, setBusy] = useState(false);
-  const run = async (fn) => {
-    setBusy(true);
-    try { await fn(); } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
-  };
-  const start = () => run(async () => {
-    const r = await api.post('/auth/two-step/start', {});
-    setSentTo(r.email);
-    setValue('');
-    setStage('code');
-  });
-  const enable = () => run(async () => {
-    const r = await api.post('/auth/two-step/enable', { code: value });
-    try { if (r.device) localStorage.setItem('crewline.device', r.device); } catch { /* private window */ }
-    toast('Two-step sign-in is on');
-    setStage(null);
-    refreshUser();
-  });
-  const disable = () => run(async () => {
-    await api.post('/auth/two-step/disable', { password: value });
-    toast('Two-step sign-in is off');
-    setStage(null);
-    refreshUser();
-  });
-  return (
-    <div className="card stack">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h2 style={{ margin: 0 }}>Two-step sign-in</h2>
-        <Badge tone={user.two_step ? 'good' : 'muted'}>{user.two_step ? 'On' : 'Off'}</Badge>
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        After your password, Crewline emails a 6-digit code to <b>{user.email}</b>, so a stolen password alone can't open the admin account.
-        A device you trust can skip the code for 30 days.
-      </p>
-      {stage === 'code' && (
-        <>
-          <Field label={`Code sent to ${sentTo}`}>
-            <input className="input" inputMode="numeric" maxLength={6} autoFocus value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))} />
-          </Field>
-          <div className="row" style={{ gap: 10 }}>
-            <button className="btn btn-primary" disabled={busy || value.length !== 6} onClick={enable}>Turn on</button>
-            <button className="btn" onClick={() => setStage(null)}>Cancel</button>
-          </div>
-        </>
-      )}
-      {stage === 'off' && (
-        <>
-          <Field label="Your password"><input type="password" className="input" autoFocus value={value} onChange={(e) => setValue(e.target.value)} /></Field>
-          <div className="row" style={{ gap: 10 }}>
-            <button className="btn btn-danger" disabled={busy || !value} onClick={disable}>Turn off</button>
-            <button className="btn" onClick={() => setStage(null)}>Cancel</button>
-          </div>
-        </>
-      )}
-      {!stage && (user.two_step
-        ? <button className="btn" onClick={() => { setValue(''); setStage('off'); }}>Turn off</button>
-        : <button className="btn btn-primary" disabled={busy} onClick={start}><Icon name="shield" /> Turn on (we'll email you a code)</button>)}
-    </div>
-  );
-}
 
 export default function Profile() {
   const { user, refreshUser, toast, isManager } = useApp();
@@ -177,7 +111,7 @@ export default function Profile() {
             <button className="btn" disabled={(user.has_password !== false && !pw.current) || pw.next.length < 8}>Update password</button>
           </form>
           )}
-          {user.role === 'admin' && !demoLogin && <TwoStep />}
+          {!demoLogin && <TwoStepCard required={user.two_step_required} />}
           <div className="card stack">
             <h2 style={{ margin: 0 }}>My documents</h2>
             <p className="small muted" style={{ margin: 0 }}>Your ID proof, offer letter and other papers. Only you and HR can see them.</p>

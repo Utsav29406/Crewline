@@ -447,3 +447,12 @@ ALTER TABLE payslips ADD COLUMN IF NOT EXISTS leave_balance JSONB;
 ALTER TABLE screenshots ADD COLUMN IF NOT EXISTS image BYTEA;
 ALTER TABLE screenshots ADD COLUMN IF NOT EXISTS content_type TEXT;
 ALTER TABLE screenshots ALTER COLUMN blob_path DROP NOT NULL;
+
+-- Two-step sign-in for everyone: by email code or an authenticator app (secret encrypted, see twoFactor.js), with
+-- one-time backup codes (hashed), replay protection for app codes and a short lock after repeated wrong codes.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_method TEXT NOT NULL DEFAULT 'email';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS backup_codes TEXT[];
+ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_fails INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_locked_until TIMESTAMPTZ;

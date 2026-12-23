@@ -42,6 +42,11 @@ export function verifyData(token, kind) {
   }
 }
 
+/** True when the person's company makes two-step sign-in compulsory for their role (setting two_step_required). */
+export const TWO_STEP_REQUIRED_SQL = `(CASE COALESCE((SELECT s.value FROM settings s WHERE s.company_id = u.company_id AND s.key = 'two_step_required'), 'off')
+  WHEN 'everyone' THEN TRUE WHEN 'managers' THEN u.role IN ('admin', 'hr') ELSE FALSE END)`;
+const TWO_STEP_SETUP_PATH = /^\/api\/auth\/(me|two-step\/|change-password)/;
+
 /** Loads the user and their company; every route below scopes its queries by req.user.company_id. */
 export async function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -55,13 +60,18 @@ export async function requireAuth(req, res, next) {
   }
   if (payload.purpose || !payload.id) return res.status(401).json({ error: 'Invalid or expired session' });
   const user = await db.get(
-    `SELECT u.id, u.name, u.email, u.role, u.status, u.company_id, u.token_version, c.timezone, c.is_demo
+    `SELECT u.id, u.name, u.email, u.role, u.status, u.company_id, u.token_version, u.two_step, c.timezone, c.is_demo,
+            ${TWO_STEP_REQUIRED_SQL} AS two_step_required
      FROM users u JOIN companies c ON c.id = u.company_id WHERE u.id = ?`,
     [payload.id]
   );
   if (!user || user.status !== 'active') return res.status(401).json({ error: 'Account inactive' });
   // A password or email change since this token was issued ends the session.
   if ((payload.tv || 0) !== (user.token_version || 0)) return res.status(401).json({ error: 'Your password or email changed. Please sign in again.' });
+  // The company requires two-step sign-in and this person hasn't set it up: only their profile and the setup work.
+  if (user.two_step_required && !user.two_step && !TWO_STEP_SETUP_PATH.test(req.originalUrl)) {
+    return res.status(403).json({ error: 'Your company requires two-step sign-in. Set it up in Crewline (Profile) to continue.', code: 'two_step_setup' });
+  }
   req.user = user;
   // Tokens from before `ses` existed count from their issue time.
   req.sessionStart = payload.ses || payload.iat;

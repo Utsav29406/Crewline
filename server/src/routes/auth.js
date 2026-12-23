@@ -2,7 +2,8 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import db, { tx, ensureDefaultSettings, isUniqueViolation } from '../db.js';
-import { signToken, signPurpose, verifyPurpose, requireAuth, rateLimit, isProtectedDemoAccount } from '../auth.js';
+import { signToken, signPurpose, verifyPurpose, signData, verifyData, requireAuth, rateLimit, isProtectedDemoAccount, TWO_STEP_REQUIRED_SQL } from '../auth.js';
+import { newSecret, otpauthUri, totpStep, sealSecret, openSecret, newBackupCodes, hashBackup, isBackupShape } from '../twoFactor.js';
 import { cleanEmail, EMAIL_RE as EMAIL, mailer, sendMail, simpleEmail } from '../mail.js';
 import { isValidTimeZone, logoError } from '../utils.js';
 
@@ -11,7 +12,8 @@ const router = Router();
 export const PROFILE_SQL = `
   SELECT u.id, u.company_id, u.emp_code, u.name, u.email, u.role, u.designation, u.phone, u.joined_on, u.salary,
          u.pan, u.uan, u.bank_name, u.bank_account, u.bank_ifsc, u.pay_mode,
-         u.status, u.birth_date, u.two_step, u.invited_at, (u.password_hash NOT LIKE '!google-only:%') AS has_password, u.department_id, u.geofence_id, d.name AS department, g.name AS geofence,
+         u.status, u.birth_date, u.two_step, u.two_step_method, COALESCE(array_length(u.backup_codes, 1), 0) AS backup_codes_left,
+         ${TWO_STEP_REQUIRED_SQL} AS two_step_required, u.invited_at, (u.password_hash NOT LIKE '!google-only:%') AS has_password, u.department_id, u.geofence_id, d.name AS department, g.name AS geofence,
          u.reports_to, r.name AS reports_to_name,
          (SELECT COUNT(*) FROM users j WHERE j.reports_to = u.id AND j.status = 'active')::int AS juniors,
          (u.face_descriptors IS NOT NULL) AS face_enrolled,
@@ -42,24 +44,17 @@ router.post('/login', loginPerAddress, loginPerAccount, async (req, res) => {
   }
   if (user.status === 'pending') return res.status(403).json({ error: 'Your request to join is waiting for HR approval. You can sign in once they approve it.' });
   if (user.status !== 'active') return res.status(403).json({ error: 'Account is inactive' });
-  // Two-step sign-in: an admin who turned it on also needs the code we email, unless this device was remembered.
-  if (user.two_step && user.role === 'admin' && verifyPurpose(req.body?.device, 'device') !== user.id) {
-    try {
-      await sendCode(user, 'login');
-    } catch (err) {
-      console.error('sign-in code email failed', user.id, err.message);
-      return res.status(503).json({ error: "We couldn't email your sign-in code. Try again in a minute." });
-    }
-    return res.json({ twoStep: true, ticket: signPurpose('login', user.id, '10m'), email: maskEmail(user.email) });
-  }
-  res.json({ token: signToken(user), user: await getProfile(user.id) });
+  await signIn(res, user, req.body?.device);
 });
 
-/* ---------- Two-step sign-in (admins): a 6-digit code by email ---------- */
+/* ---------- Two-step sign-in: after the password (or Google), a code from an authenticator app or by email ---------- */
 const CODE_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
+const MAX_WRONG_CODES = 5; // then the second step locks for LOCK_MINUTES
+const LOCK_MINUTES = 15;
 const hashCode = (userId, code) => crypto.createHash('sha256').update(`${process.env.JWT_SECRET || 'crewline-dev-secret'}|${userId}|${code}`).digest('hex');
 const maskEmail = (email) => email.replace(/^(.{2})[^@]*(@.*)$/, (_, a, b) => `${a}•••${b}`);
+const methodOf = (user) => (user.two_step_method === 'app' && user.totp_secret ? 'app' : 'email');
 
 /** Emails a fresh code (replacing any earlier one for the same purpose). */
 async function sendCode(user, purpose) {
@@ -78,7 +73,7 @@ async function sendCode(user, purpose) {
   await sendMail({ to: user.email, subject: `${code} is your Crewline code`, text, html });
 }
 
-/** True when the code matches; each wrong try counts, and a code is used once. */
+/** True when the emailed code matches; each wrong try counts, and a code is used once. */
 async function checkCode(userId, purpose, code) {
   const row = await db.get(
     `UPDATE login_codes SET attempts = attempts + 1 WHERE user_id = ? AND purpose = ? AND expires_at > now() AND attempts < ? RETURNING id, code_hash`,
@@ -92,13 +87,70 @@ async function checkCode(userId, purpose, code) {
   return true;
 }
 
+/** An authenticator code, each one accepted once (a later step must follow the last one used). */
+async function checkAppCode(user, code) {
+  let step;
+  try {
+    step = totpStep(openSecret(user.totp_secret), code);
+  } catch {
+    return false; // secret unreadable (e.g. JWT_SECRET changed): HR can reset two-step for this person
+  }
+  if (step == null) return false;
+  return Boolean(await db.get(
+    'UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?) RETURNING id',
+    [step, user.id, step]
+  ));
+}
+
+/** A one-time backup code; it's struck off when used. */
+const useBackupCode = async (user, code) => Boolean(await db.get(
+  'UPDATE users SET backup_codes = array_remove(backup_codes, ?) WHERE id = ? AND ? = ANY(backup_codes) RETURNING id',
+  [hashBackup(user.id, code), user.id, hashBackup(user.id, code)]
+));
+
+/** The second step at sign-in: an app code or backup code for app users, the emailed code otherwise. */
+async function checkSecondStep(user, code) {
+  if (methodOf(user) === 'app') return isBackupShape(code) ? useBackupCode(user, code) : checkAppCode(user, code);
+  return checkCode(user.id, 'login', code);
+}
+
+/**
+ * Finishes a first step (password or Google): a session, or the second step when the person has two-step on and
+ * this device wasn't remembered. Email users get their code now; app users open their authenticator.
+ */
+export async function signIn(res, user, device) {
+  if (user.two_step && verifyPurpose(device, 'device') !== user.id) {
+    const method = methodOf(user);
+    if (method === 'email') {
+      try {
+        await sendCode(user, 'login');
+      } catch (err) {
+        console.error('sign-in code email failed', user.id, err.message);
+        return res.status(503).json({ error: "We couldn't email your sign-in code. Try again in a minute." });
+      }
+    }
+    return res.json({ twoStep: true, method, ticket: signPurpose('login', user.id, '10m'), email: maskEmail(user.email) });
+  }
+  res.json({ token: signToken(user), user: await getProfile(user.id) });
+}
+
 router.post('/login/verify', rateLimit({ windowMs: 60_000, max: 20 }), async (req, res) => {
   const userId = verifyPurpose(req.body?.ticket, 'login');
-  const user = userId && await db.get('SELECT * FROM users WHERE id = ? AND status = ?', [userId, 'active']);
+  const user = userId && await db.get('SELECT *, (two_step_locked_until > now()) AS locked FROM users WHERE id = ? AND status = ?', [userId, 'active']);
   if (!user) return res.status(401).json({ error: 'This sign-in expired. Enter your password again.' });
-  if (!(await checkCode(user.id, 'login', req.body?.code))) {
-    return res.status(400).json({ error: 'That code is wrong or has expired' });
+  if (user.locked) return res.status(429).json({ error: `Too many wrong codes. Try again in ${LOCK_MINUTES} minutes.` });
+  if (!(await checkSecondStep(user, req.body?.code))) {
+    // Wrong codes add up per person (not per device), so guessing from many addresses still locks after a few tries.
+    const r = await db.get(
+      `UPDATE users SET two_step_fails = CASE WHEN two_step_fails + 1 >= ? THEN 0 ELSE two_step_fails + 1 END,
+         two_step_locked_until = CASE WHEN two_step_fails + 1 >= ? THEN now() + make_interval(mins => ?) ELSE two_step_locked_until END
+       WHERE id = ? RETURNING (two_step_locked_until > now()) AS locked`,
+      [MAX_WRONG_CODES, MAX_WRONG_CODES, LOCK_MINUTES, user.id]
+    );
+    if (r?.locked) return res.status(429).json({ error: `Too many wrong codes. Try again in ${LOCK_MINUTES} minutes.` });
+    return res.status(400).json({ error: methodOf(user) === 'app' ? 'That code is wrong. Use the newest code from your authenticator app.' : 'That code is wrong or has expired' });
   }
+  await db.run('UPDATE users SET two_step_fails = 0, two_step_locked_until = NULL WHERE id = ?', [user.id]);
   res.json({
     token: signToken(user), user: await getProfile(user.id),
     ...(req.body?.remember && { device: signPurpose('device', user.id, '30d') }),
@@ -109,6 +161,7 @@ router.post('/login/resend', rateLimit({ windowMs: 60_000, max: 3 }), async (req
   const userId = verifyPurpose(req.body?.ticket, 'login');
   const user = userId && await db.get('SELECT * FROM users WHERE id = ? AND status = ?', [userId, 'active']);
   if (!user) return res.status(401).json({ error: 'This sign-in expired. Enter your password again.' });
+  if (methodOf(user) === 'app') return res.status(400).json({ error: 'Your code comes from your authenticator app, or use a backup code' });
   try {
     await sendCode(user, 'login');
   } catch (err) {
@@ -118,10 +171,18 @@ router.post('/login/resend', rateLimit({ windowMs: 60_000, max: 3 }), async (req
   res.json({ ok: true });
 });
 
-/** Profile: an admin turns it on by proving they receive the email, and off with their password. */
+/* Profile: anyone can turn it on, by email code or authenticator app, by proving it works once. */
+const DEMO_TWO_STEP = { error: 'Demo accounts are shared by everyone, so two-step sign-in stays off. Register your own company to try it.' };
+const isDemoLogin = (req) => isProtectedDemoAccount(req.user.is_demo, req.user.email);
+const newBackups = (userId) => {
+  const codes = newBackupCodes();
+  return { codes, hashes: codes.map((c) => hashBackup(userId, c)) };
+};
+
+// Email: a code to the work address proves it arrives.
 router.post('/two-step/start', requireAuth, rateLimit({ windowMs: 60_000, max: 3 }), async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Two-step sign-in is for admins' });
-  if (!mailer()) return res.status(503).json({ error: 'Email is not set up on the server, so codes cannot be sent' });
+  if (isDemoLogin(req)) return res.status(403).json(DEMO_TWO_STEP);
+  if (!mailer()) return res.status(503).json({ error: 'Email is not set up on the server, so codes cannot be sent. Use an authenticator app instead.' });
   try {
     await sendCode(req.user, 'enable');
   } catch (err) {
@@ -131,17 +192,62 @@ router.post('/two-step/start', requireAuth, rateLimit({ windowMs: 60_000, max: 3
   res.json({ email: maskEmail(req.user.email) });
 });
 router.post('/two-step/enable', requireAuth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Two-step sign-in is for admins' });
+  if (isDemoLogin(req)) return res.status(403).json(DEMO_TWO_STEP);
   if (!(await checkCode(req.user.id, 'enable', req.body?.code))) return res.status(400).json({ error: 'That code is wrong or has expired' });
-  await db.run('UPDATE users SET two_step = TRUE WHERE id = ?', [req.user.id]);
+  await db.run(
+    `UPDATE users SET two_step = TRUE, two_step_method = 'email', totp_secret = NULL, totp_last_step = NULL, backup_codes = NULL,
+       two_step_fails = 0, two_step_locked_until = NULL WHERE id = ?`,
+    [req.user.id]
+  );
   res.json({ ok: true, device: signPurpose('device', req.user.id, '30d') });
 });
-router.post('/two-step/disable', requireAuth, async (req, res) => {
-  const row = await db.get('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
-  if (!(await bcrypt.compare(String(req.body?.password || ''), row.password_hash))) {
-    return res.status(400).json({ error: 'Password is incorrect' });
+
+// Authenticator app: a new secret (shown as a QR code), saved only once a code from the app matches.
+router.post('/two-step/app/start', requireAuth, rateLimit({ windowMs: 60_000, max: 10 }), async (req, res) => {
+  if (isDemoLogin(req)) return res.status(403).json(DEMO_TWO_STEP);
+  const secret = newSecret();
+  res.json({ secret, uri: otpauthUri(secret, req.user.email), setup: signData('totp-setup', { uid: req.user.id, secret }, '15m') });
+});
+router.post('/two-step/app/enable', requireAuth, rateLimit({ windowMs: 60_000, max: 10 }), async (req, res) => {
+  if (isDemoLogin(req)) return res.status(403).json(DEMO_TWO_STEP);
+  const setup = verifyData(req.body?.setup, 'totp-setup');
+  if (!setup || setup.uid !== req.user.id) return res.status(400).json({ error: 'This setup expired. Start again.' });
+  const step = totpStep(setup.secret, req.body?.code);
+  if (step == null) {
+    return res.status(400).json({ error: "That code doesn't match. Check the phone's time is set automatically, then enter the newest code." });
   }
-  await db.run('UPDATE users SET two_step = FALSE WHERE id = ?', [req.user.id]);
+  const { codes, hashes } = newBackups(req.user.id);
+  await db.run(
+    `UPDATE users SET two_step = TRUE, two_step_method = 'app', totp_secret = ?, totp_last_step = ?, backup_codes = ?,
+       two_step_fails = 0, two_step_locked_until = NULL WHERE id = ?`,
+    [sealSecret(setup.secret), step, hashes, req.user.id]
+  );
+  await db.run('DELETE FROM login_codes WHERE user_id = ?', [req.user.id]);
+  res.json({ ok: true, codes, device: signPurpose('device', req.user.id, '30d') });
+});
+
+// New backup codes (the old ones stop working), confirmed with a code from the app.
+router.post('/two-step/backup-codes', requireAuth, rateLimit({ windowMs: 60_000, max: 5 }), async (req, res) => {
+  const user = await db.get('SELECT id, two_step, two_step_method, totp_secret FROM users WHERE id = ?', [req.user.id]);
+  if (!user.two_step || methodOf(user) !== 'app') return res.status(400).json({ error: 'Backup codes are for authenticator app sign-in' });
+  if (!(await checkAppCode(user, req.body?.code))) return res.status(400).json({ error: 'That code is wrong. Use the newest code from your authenticator app.' });
+  const { codes, hashes } = newBackups(user.id);
+  await db.run('UPDATE users SET backup_codes = ? WHERE id = ?', [hashes, user.id]);
+  res.json({ codes });
+});
+
+// Off: with the password, or (for app users, e.g. people who only use Google) a code from the app.
+router.post('/two-step/disable', requireAuth, async (req, res) => {
+  if (req.user.two_step_required) return res.status(403).json({ error: 'Your company requires two-step sign-in, so it stays on. You can switch method instead.' });
+  const row = await db.get('SELECT id, password_hash, two_step_method, totp_secret FROM users WHERE id = ?', [req.user.id]);
+  const byPassword = req.body?.password && await bcrypt.compare(String(req.body.password), row.password_hash);
+  const byCode = !byPassword && req.body?.code && methodOf(row) === 'app' && await checkAppCode(row, req.body.code);
+  if (!byPassword && !byCode) return res.status(400).json({ error: req.body?.code ? 'That code is wrong' : 'Password is incorrect' });
+  await db.run(
+    `UPDATE users SET two_step = FALSE, two_step_method = 'email', totp_secret = NULL, totp_last_step = NULL, backup_codes = NULL,
+       two_step_fails = 0, two_step_locked_until = NULL WHERE id = ?`,
+    [req.user.id]
+  );
   await db.run('DELETE FROM login_codes WHERE user_id = ?', [req.user.id]);
   res.json({ ok: true });
 });

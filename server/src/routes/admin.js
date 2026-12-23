@@ -218,6 +218,8 @@ function settingError(key, value) {
       if (value === '') return null;
       if (!DOMAIN_RE.test(value)) return 'Enter just the email domain, like yourcompany.com';
       return isPublicDomain(value) ? `${value} is a public email provider, so it can't identify your company` : null;
+    case 'two_step_required':
+      return ['off', 'managers', 'everyone'].includes(value) ? null : 'Two-step sign-in must be off, managers or everyone';
     case 'auto_attendance_until':
       return value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value) ? null : 'Use a date like 2026-11-30, or leave it empty';
     default:
@@ -245,6 +247,10 @@ router.put('/settings', requireRole('admin'), async (req, res) => {
     const current = (await db.get(`SELECT value FROM settings WHERE company_id = ? AND key = 'join_domain'`, [req.user.company_id]))?.value || '';
     const err = body.join_domain && body.join_domain !== current && await joinDomainError(body.join_domain, req.user, isDemo);
     if (err) return res.status(400).json({ error: err });
+  }
+  // The demo logins are shared by every visitor, so nobody there may be made to set up two-step sign-in.
+  if (isDemo && body.two_step_required !== undefined && body.two_step_required !== 'off') {
+    return res.status(400).json({ error: "The demo company can't require two-step sign-in" });
   }
   const bad = Object.entries(body).find(([k, v]) => k in DEFAULT_SETTINGS && settingError(k, String(v)));
   if (bad) return res.status(400).json({ error: settingError(bad[0], String(bad[1])) });

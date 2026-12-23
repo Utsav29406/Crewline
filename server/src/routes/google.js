@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db.js';
-import { signData, signPurpose, signToken, verifyData, verifyPurpose, rateLimit } from '../auth.js';
+import { signData, signPurpose, verifyData, verifyPurpose, rateLimit } from '../auth.js';
 import { cleanEmail } from '../mail.js';
-import { getProfile } from './auth.js';
+import { signIn } from './auth.js';
 import { companyToJoin } from '../join.js';
 import { announceJoinRequest } from './join.js';
 
@@ -178,9 +178,10 @@ router.post('/google/finish', rateLimit({ windowMs: 60_000, max: 30 }), async (r
   const userId = verifyPurpose(req.body?.ticket, 'google-login');
   const user = userId && await db.get('SELECT * FROM users WHERE id = ? AND status = ?', [userId, 'active']);
   if (!user) return res.status(401).json({ error: 'This Google sign-in expired. Please try again.' });
-  // Google already checked the password (and its own 2-Step Verification), so the emailed code isn't asked for again.
   await db.run('UPDATE users SET invited_at = NULL WHERE id = ? AND invited_at IS NOT NULL', [user.id]);
-  res.json({ token: signToken(user), user: await getProfile(user.id) });
+  // Someone with two-step sign-in on still gives their Crewline code (unless this device is remembered): not every
+  // Google account has its own 2-Step Verification, and a company that requires two-step means it for every sign-in.
+  await signIn(res, user, req.body?.device);
 });
 
 export default router;

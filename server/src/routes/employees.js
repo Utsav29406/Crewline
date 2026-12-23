@@ -336,6 +336,30 @@ router.post('/:id/face', async (req, res) => {
   res.json({ ok: true, samples: samples.length });
 });
 
+/**
+ * Lost phone or backup codes: two-step sign-in goes off so they can sign in with their password and set it up again
+ * (a company that requires it asks them to straight away). Same rule as a password reset: HR can't do it to an admin
+ * or another HR user.
+ */
+router.delete('/:id/two-step', requireRole('admin', 'hr'), async (req, res) => {
+  const id = Number(req.params.id);
+  const target = await db.get('SELECT id, name, role, two_step FROM users WHERE id = ? AND company_id = ?', [id, req.user.company_id]);
+  if (!target) return res.status(404).json({ error: 'Employee not found' });
+  if (req.user.role !== 'admin' && (target.role === 'admin' || (target.role === 'hr' && id !== req.user.id))) {
+    return res.status(403).json({ error: 'Only an admin can reset two-step sign-in for an admin or HR user' });
+  }
+  if (!target.two_step) return res.status(400).json({ error: `${target.name} doesn't have two-step sign-in on` });
+  await db.run(
+    `UPDATE users SET two_step = FALSE, two_step_method = 'email', totp_secret = NULL, totp_last_step = NULL, backup_codes = NULL,
+       two_step_fails = 0, two_step_locked_until = NULL WHERE id = ? AND company_id = ?`,
+    [id, req.user.company_id]
+  );
+  await db.run('DELETE FROM login_codes WHERE user_id = ?', [id]);
+  await changed(req, id);
+  await audit(req, { area: 'employee', action: 'reset two-step sign-in', target });
+  res.json({ ok: true });
+});
+
 router.delete('/:id/face', requireRole('admin', 'hr'), async (req, res) => {
   const person = await db.get('UPDATE users SET face_descriptors = NULL, recent_faces = NULL WHERE id = ? AND company_id = ? RETURNING id, name', [Number(req.params.id), req.user.company_id]);
   if (!person) return res.status(404).json({ error: 'Employee not found' });

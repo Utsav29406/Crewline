@@ -72,6 +72,7 @@ export const DEFAULT_SETTINGS = {
   daily_log_email: '0', // '1' = email each person their day's attendance log on punch-out
   auto_announcements: '1', // '1' = the notice board also posts birthdays, work anniversaries, new joiners and holidays
   tracker_prompt: '1', // '1' = dashboard asks people without a connected desktop tracker to install it
+  two_step_required: 'off', // two-step sign-in: 'off' (each person chooses), 'managers' (admins and HR must), 'everyone'
   email_notifications: '0', // '1' = also email people their own notifications (leave decisions, new tasks...)
   overtime_after_minutes: '480', // worked minutes in a day after which the rest counts as overtime (reports only)
   // Leave policy (each company sets its own):

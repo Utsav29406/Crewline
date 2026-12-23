@@ -511,14 +511,14 @@ async function authPost(p, body) {
   const data = await res.json().catch(() => ({}));
   return res.ok ? data : { error: data.error || 'Sign-in failed' };
 }
-// Two-step sign-in (admins): the ticket stays here, the window only sends the emailed code.
+// Two-step sign-in: the ticket stays here, the window only sends the code (authenticator app, backup or emailed).
 let pendingTicket = null;
 ipcMain.handle('sign-in', async (_e, { email, password }) => {
   const data = await authPost('/auth/login', { email, password });
   if (data.error) return data;
   if (data.twoStep) {
     pendingTicket = data.ticket;
-    return { twoStep: true, email: data.email };
+    return { twoStep: true, method: data.method || 'email', email: data.email };
   }
   return finishSignIn(data);
 });
