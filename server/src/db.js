@@ -40,7 +40,21 @@ const wrap = (runner) => ({
   run: async (sql, params = []) => runner.query(toPg(sql), clean(params)),
 });
 
-const db = wrap(pool);
+// A deadlock (40P01) cancels one statement and undoes it completely, so a single statement outside a transaction can
+// simply run again. It happens when a new server applies a changed schema while others are answering requests.
+const retryDeadlock = {
+  query: async (...args) => {
+    try {
+      return await pool.query(...args);
+    } catch (err) {
+      if (err.code !== '40P01') throw err;
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 200));
+      return pool.query(...args);
+    }
+  },
+};
+
+const db = wrap(retryDeadlock);
 
 export async function tx(fn) {
   const client = await pool.connect();
