@@ -11,6 +11,10 @@ pg.types.setTypeParser(1114, (v) => v.slice(0, 19));
 pg.types.setTypeParser(20, (v) => Number(v));
 pg.types.setTypeParser(1700, (v) => Number(v));
 
+// The local development database is the only fallback; a live server must be given its own.
+if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL must be set on a live server');
+}
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || 'postgres://crewline:crewline@localhost:5432/crewline',
   // Serverless functions each hold their own pool; keep it small and let Neon's pooler fan in.

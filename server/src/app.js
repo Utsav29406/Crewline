@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import db from './db.js';
-import { requireAuth } from './auth.js';
+import { requireAuth, safeEqual } from './auth.js';
 import { migrate } from './migrate.js';
 import { AUTO_PHASES, catchUpAutoAttendance, runAutoAttendance } from './autoAttendance.js';
 import { sendMissedDailyLogs } from './dailyLog.js';
@@ -36,6 +36,7 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Cross-Origin-Opener-Policy': 'same-origin',
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
   });
   next();
 });
@@ -56,7 +57,15 @@ app.use('/api', async (req, res, next) => {
   next();
 });
 
-app.use(cors());
+// Only Crewline's own pages may call the API from a browser. The desktop tracker and the cron jobs aren't browsers, so
+// this doesn't apply to them; the website and the Android app (which opens the website) are same-site.
+const APP_ORIGINS = new Set([
+  'https://getcrewline.vercel.app', 'https://crewline-one.vercel.app',
+  ...(process.env.APP_URL ? [new URL(process.env.APP_URL).origin] : []),
+  ...(process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
+  ...(process.env.NODE_ENV === 'production' || process.env.VERCEL ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173']),
+]);
+app.use(cors({ origin: (origin, done) => done(null, !origin || APP_ORIGINS.has(origin)), credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -65,7 +74,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.get('/api/cron/attendance/:phase', async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret) return res.status(503).json({ error: 'CRON_SECRET is not set' });
-  if (req.get('authorization') !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized' });
+  if (!safeEqual(req.get('authorization'), `Bearer ${secret}`)) return res.status(401).json({ error: 'Unauthorized' });
   if (!AUTO_PHASES.includes(req.params.phase)) return res.status(404).json({ error: 'Unknown phase' });
   res.json({ phase: req.params.phase, results: await runAutoAttendance(req.params.phase) });
 });
@@ -74,7 +83,7 @@ app.get('/api/cron/attendance/:phase', async (req, res) => {
 app.get('/api/cron/daily-logs', async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret) return res.status(503).json({ error: 'CRON_SECRET is not set' });
-  if (req.get('authorization') !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized' });
+  if (!safeEqual(req.get('authorization'), `Bearer ${secret}`)) return res.status(401).json({ error: 'Unauthorized' });
   res.json({ results: await sendMissedDailyLogs() });
 });
 
@@ -82,7 +91,7 @@ app.get('/api/cron/daily-logs', async (req, res) => {
 app.get('/api/cron/demo-reset', async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret) return res.status(503).json({ error: 'CRON_SECRET is not set' });
-  if (req.get('authorization') !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized' });
+  if (!safeEqual(req.get('authorization'), `Bearer ${secret}`)) return res.status(401).json({ error: 'Unauthorized' });
   res.json(await resetDemo());
 });
 

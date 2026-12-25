@@ -1,9 +1,8 @@
 import { Router } from 'express';
 import { cleanEmail, EMAIL_RE } from '../mail.js';
-import bcrypt from 'bcryptjs';
 import db, { isUniqueViolation, tx } from '../db.js';
 import { audit, diff } from '../audit.js';
-import { requireRole, isManager, isProtectedDemoAccount } from '../auth.js';
+import { requireRole, isManager, isProtectedDemoAccount, hashPassword } from '../auth.js';
 import { emit } from '../events.js';
 import { removeFiles } from '../blobs.js';
 import { clock, faceSamplesError } from '../utils.js';
@@ -133,15 +132,16 @@ router.post('/', requireRole('admin', 'hr'), async (req, res) => {
   // Invite: nobody knows the starting password; the person chooses one from the emailed link.
   const invite = Boolean(req.body.invite);
   if (invite && !mailer()) return res.status(503).json({ error: 'Email is not set up on the server, so invites cannot be sent' });
-  if (!invite && req.body.password && String(req.body.password).length < 8) return res.status(400).json(SHORT_PASSWORD);
-  const password = invite ? crypto.randomBytes(24).toString('hex') : req.body.password || 'welcome123';
+  // No shared starting password: HR sets one for this person, or they get an invite and choose their own.
+  if (!invite && String(req.body.password || '').length < 8) return res.status(400).json({ error: 'Set a password of at least 8 characters, or email them an invite' });
+  const password = invite ? crypto.randomBytes(24).toString('hex') : req.body.password;
   data.company_id = req.user.company_id;
   if (invite) data.status = 'active';
   const cols = [...Object.keys(data), 'password_hash', ...(invite ? ['invited_at'] : [])];
   try {
     const { id } = await db.get(
       `INSERT INTO users (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')}) RETURNING id`,
-      [...Object.values(data), await bcrypt.hash(String(password), 10), ...(invite ? [new Date()] : [])]
+      [...Object.values(data), await hashPassword(password), ...(invite ? [new Date()] : [])]
     );
     if (invite) {
       const user = await db.get('SELECT u.*, c.name AS company FROM users u JOIN companies c ON c.id = u.company_id WHERE u.id = ?', [id]);
@@ -222,7 +222,7 @@ router.put('/:id', requireRole('admin', 'hr'), async (req, res) => {
   }
   if (req.body.password) {
     // A reset password signs them out everywhere (e.g. after a lost phone).
-    await db.run('UPDATE users SET password_hash = ?, invited_at = NULL, token_version = token_version + 1 WHERE id = ? AND company_id = ?', [await bcrypt.hash(String(req.body.password), 10), id, req.user.company_id]);
+    await db.run('UPDATE users SET password_hash = ?, invited_at = NULL, token_version = token_version + 1 WHERE id = ? AND company_id = ?', [await hashPassword(req.body.password), id, req.user.company_id]);
   }
   await changed(req, id);
   const after = await getProfile(id, req.user.company_id);

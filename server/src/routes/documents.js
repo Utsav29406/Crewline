@@ -3,7 +3,7 @@ import db from '../db.js';
 import { isManager } from '../auth.js';
 import { emit } from '../events.js';
 import { clock } from '../utils.js';
-import { checkUpload, fileBody, removeFile, signedUrl, storeFile } from '../blobs.js';
+import { checkUpload, fileBody, removeFile, signedUrl, storeFile, uploadLimit } from '../blobs.js';
 
 /**
  * Employee documents (ID proof, offer letter, contracts...). Admin/HR see and manage everyone's; an employee sees
@@ -30,7 +30,7 @@ router.get('/employees/:id/documents', async (req, res) => {
   ));
 });
 
-router.post('/employees/:id/documents', fileBody, async (req, res) => {
+router.post('/employees/:id/documents', uploadLimit, fileBody, async (req, res) => {
   const p = await person(req);
   if (!p) return res.status(404).json({ error: 'Employee not found' });
   const file = checkUpload(req);

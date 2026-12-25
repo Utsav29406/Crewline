@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { api, getToken, setToken } from './api.js';
+import { api, legacyDevice, forgetLegacyDevice } from './api.js';
 import { setCompanyTimezone } from './format.js';
 import Icon from './components/Icon.jsx';
 
@@ -62,7 +62,6 @@ export function AppProvider({ children }) {
   }, [theme]);
 
   const refreshUser = useCallback(async () => {
-    if (!getToken()) return setUser(null);
     // Only a rejected session signs out; a network blip or cold-start error keeps the current user.
     try { setUser(await api.get('/auth/me')); } catch (err) { if (err?.status === 401) setUser(null); }
   }, []);
@@ -145,33 +144,30 @@ export function AppProvider({ children }) {
   // The sign-in page can play a short welcome (tick, then "Welcome back") before the app comes in.
   const signInIntro = useRef(null);
   const setSignInIntro = useCallback((fn) => { signInIntro.current = fn; }, []);
-  const startSession = async ({ token, user }) => {
-    setToken(token);
+  // The server set the session cookie with its reply; nothing to store here.
+  const startSession = async ({ user }) => {
+    forgetLegacyDevice();
     // The intro returns true when it has already covered the sign-in screen itself.
     let covered = false;
     try { covered = Boolean(await signInIntro.current?.(user)); } catch { /* the welcome is only decoration */ }
     if (!covered) await leaveAuth();
     setUser(user);
   };
-  // Two-step sign-in: a remembered device skips the code for 30 days.
-  const DEVICE_KEY = 'crewline.device';
-  const readDevice = () => { try { return localStorage.getItem(DEVICE_KEY) || undefined; } catch { return undefined; } };
-  const saveDevice = (device) => { try { if (device) localStorage.setItem(DEVICE_KEY, device); } catch { /* private window */ } };
+  // Two-step sign-in: a remembered device skips the code for 30 days (an HttpOnly cookie the server keeps).
   /** Signs in, or returns { twoStep, method, ticket, email } when a code (app or emailed) is needed first. */
   const login = async (email, password) => {
-    const r = await api.post('/auth/login', { email, password, device: readDevice() });
+    const r = await api.post('/auth/login', { email, password, device: legacyDevice() });
     if (r.twoStep) return r;
     await startSession(r);
     return null;
   };
   const verifyCode = async (ticket, code, remember) => {
     const r = await api.post('/auth/login/verify', { ticket, code, remember });
-    saveDevice(r.device);
     await startSession(r);
   };
   /** Sign in with Google: the server hands back a short-lived ticket in the page address after Google's sign-in. */
   const finishGoogle = async (ticket) => {
-    const r = await api.post('/auth/google/finish', { ticket, device: readDevice() });
+    const r = await api.post('/auth/google/finish', { ticket, device: legacyDevice() });
     if (r.twoStep) return r;
     await startSession(r);
     return null;
@@ -180,7 +176,7 @@ export function AppProvider({ children }) {
   const acceptInvite = async (token, password) => startSession(await api.post('/auth/invite', { token, password }));
   const register = async (form) => startSession(await api.post('/auth/register', form));
   const logout = () => {
-    setToken(null);
+    api.post('/auth/logout').catch(() => {}); // clears the session cookie
     setUser(null);
     setUnread(0);
   };

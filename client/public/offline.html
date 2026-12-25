@@ -23,9 +23,10 @@
     <img src="/icon-192.png" alt="">
     <h1>You're offline</h1>
     <p>Crewline needs the internet to punch in and show your attendance. Check your Wi-Fi or mobile data, then try again.</p>
-    <button onclick="location.reload()">Try again</button>
+    <button id="retry">Try again</button>
   </div>
 </main>
-<script>window.addEventListener('online', () => location.reload());</script>
+<!-- Allowed by its sha256 in vercel.json (Content-Security-Policy): change this script and update that hash. -->
+<script>document.getElementById('retry').addEventListener('click', () => location.reload()); window.addEventListener('online', () => location.reload());</script>
 </body>
 </html>

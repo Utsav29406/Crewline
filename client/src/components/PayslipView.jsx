@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import Icon from './Icon.jsx';
-import { API_BASE, getToken } from '../api.js';
+import { api } from '../api.js';
 import { useApp } from '../context.jsx';
 import { amountInWords, fmtCurrency, fmtDate, isoDate, monthName } from '../format.js';
 
 /** Saves the server-made PDF (the same file that's emailed). */
 async function downloadPdf(slip) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}/payroll/payslips/${slip.id}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const res = await api.fetchFile(`/payroll/payslips/${slip.id}/pdf`);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't download the payslip");
   const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || `Payslip-${slip.month}.pdf`;
   const url = URL.createObjectURL(await res.blob());

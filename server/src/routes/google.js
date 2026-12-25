@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db.js';
-import { signData, signPurpose, verifyData, verifyPurpose, rateLimit } from '../auth.js';
+import { signData, signPurpose, verifyData, verifyPurpose, rateLimit, deviceOf } from '../auth.js';
 import { cleanEmail } from '../mail.js';
 import { signIn } from './auth.js';
 import { companyToJoin } from '../join.js';
@@ -181,7 +181,7 @@ router.post('/google/finish', rateLimit({ windowMs: 60_000, max: 30 }), async (r
   await db.run('UPDATE users SET invited_at = NULL WHERE id = ? AND invited_at IS NOT NULL', [user.id]);
   // Someone with two-step sign-in on still gives their Crewline code (unless this device is remembered): not every
   // Google account has its own 2-Step Verification, and a company that requires two-step means it for every sign-in.
-  await signIn(res, user, req.body?.device);
+  await signIn(req, res, user, deviceOf(req));
 });
 
 export default router;

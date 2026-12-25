@@ -5,7 +5,6 @@ import Icon from './Icon.jsx';
 import { Badge, Field } from './ui.jsx';
 import PasswordInput from './PasswordInput.jsx';
 
-const rememberDevice = (device) => { try { if (device) localStorage.setItem('crewline.device', device); } catch { /* private window */ } };
 const groups = (key) => key.replace(/(.{4})/g, '$1 ').trim();
 
 function CodeInput({ value, onChange, label = 'Code from the app' }) {
@@ -66,7 +65,6 @@ export default function TwoStepCard({ required = false }) {
   });
   const enableApp = () => run(async () => {
     const r = await api.post('/auth/two-step/app/enable', { setup: setup.setup, code: value });
-    rememberDevice(r.device);
     setCodes(r.codes);
     setSetup(null);
     reset('codes');
@@ -78,7 +76,6 @@ export default function TwoStepCard({ required = false }) {
   });
   const enableEmail = () => run(async () => {
     const r = await api.post('/auth/two-step/enable', { code: value });
-    rememberDevice(r.device);
     toast('Two-step sign-in is on');
     reset();
     refreshUser();

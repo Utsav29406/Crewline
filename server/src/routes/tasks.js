@@ -3,7 +3,7 @@ import db from '../db.js';
 import { isManager } from '../auth.js';
 import { emit } from '../events.js';
 import { clock, isRealDate } from '../utils.js';
-import { checkUpload, fileBody, removeFile, removeFiles, signedUrl, storeFile } from '../blobs.js';
+import { checkUpload, fileBody, removeFile, removeFiles, signedUrl, storeFile, uploadLimit } from '../blobs.js';
 
 /**
  * Tasks. Admin and HR create, edit, reassign and delete any task; a senior employee can do the same for the people
@@ -218,7 +218,7 @@ router.post('/:id/comments', async (req, res) => {
   res.status(201).json(await db.get(`${COMMENT_SQL} WHERE c.id = ?`, [row.id]));
 });
 
-router.post('/:id/files', fileBody, async (req, res) => {
+router.post('/:id/files', uploadLimit, fileBody, async (req, res) => {
   const task = await visibleTask(req);
   if (!task) return res.status(404).json({ error: 'Task not found' });
   const file = checkUpload(req);

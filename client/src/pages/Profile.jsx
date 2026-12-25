@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, setToken } from '../api.js';
+import { api } from '../api.js';
 import { useApp } from '../context.jsx';
 import Icon from '../components/Icon.jsx';
 import FaceCapture from '../components/FaceCapture.jsx';
@@ -29,8 +29,8 @@ export default function Profile() {
   const changePassword = async (e) => {
     e.preventDefault();
     try {
-      const r = await api.post('/auth/change-password', pw);
-      if (r.token) setToken(r.token); // other devices are signed out; this one carries on
+      await api.post('/auth/change-password', pw);
+      // Other devices are signed out; this one carries on with the fresh session cookie the server just set.
       toast('Password updated. Other devices were signed out.');
       setPw({ current: '', next: '' });
       refreshUser();

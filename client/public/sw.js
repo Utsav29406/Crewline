@@ -2,7 +2,7 @@
  * Crewline service worker. It makes the site installable as a phone app and shows a friendly page when there's
  * no internet. It never caches API data (attendance must always be live); pages and files come from the network.
  */
-const CACHE = 'crewline-shell-v1';
+const CACHE = 'crewline-shell-v2';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {

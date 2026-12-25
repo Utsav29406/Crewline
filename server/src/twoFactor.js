@@ -3,8 +3,9 @@
  * show), the app secret kept encrypted in the database, and one-time backup codes.
  */
 import crypto from 'node:crypto';
+import { SECRET } from './auth.js';
 
-const PEPPER = process.env.JWT_SECRET || 'crewline-dev-secret';
+const PEPPER = SECRET;
 const STEP = 30; // seconds per code
 const DIGITS = 6;
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

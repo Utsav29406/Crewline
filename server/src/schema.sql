@@ -456,3 +456,20 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS backup_codes TEXT[];
 ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_fails INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_locked_until TIMESTAMPTZ;
+
+-- Sign-in and sign-up attempt counts shared by every server instance (auth.js rateLimit); keys are hashes.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  window_start TIMESTAMPTZ NOT NULL DEFAULT now(),
+  hits INTEGER NOT NULL DEFAULT 0
+);
+
+-- Row-level security as a backstop: every table refuses rows to any database role other than its owner (the API's
+-- own role, which owns them and is exempt, keeps working). Company separation itself is enforced in every API query.
+DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user AND NOT rowsecurity LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+  END LOOP;
+END $$;

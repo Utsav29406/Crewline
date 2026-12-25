@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import db, { isUniqueViolation } from '../db.js';
-import { rateLimit, signData, signToken, verifyData } from '../auth.js';
+import { hashPassword, rateLimit, sendSession, signData, signToken, verifyData, SECRET } from '../auth.js';
 import { cleanEmail, EMAIL_RE, mailer, sendMail, simpleEmail } from '../mail.js';
 import { emit } from '../events.js';
 import { companyForJoinCode, companyToJoin, domainOf } from '../join.js';
@@ -20,7 +19,7 @@ const router = Router();
 const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const APP_URL = process.env.APP_URL || 'https://getcrewline.vercel.app';
-const hash = (email, code) => crypto.createHash('sha256').update(`${process.env.JWT_SECRET || 'crewline-dev-secret'}|signup|${email}|${code}`).digest('hex');
+const hash = (email, code) => crypto.createHash('sha256').update(`${SECRET}|signup|${email}|${code}`).digest('hex');
 const passwordError = (p) => (String(p || '').length < 8 ? 'Choose a password of at least 8 characters' : null);
 
 /** Tells HR someone is waiting; shared with Google sign-up. */
@@ -96,7 +95,7 @@ router.post('/join/finish', rateLimit({ windowMs: 60_000, max: 20 }), async (req
   try {
     const user = await db.get(
       `INSERT INTO users (company_id, name, email, password_hash, role, status) VALUES (?, ?, ?, ?, 'employee', 'pending') RETURNING id, name, email`,
-      [company.id, name, email, await bcrypt.hash(String(req.body.password), 10)]
+      [company.id, name, email, await hashPassword(req.body.password)]
     );
     await db.run('DELETE FROM signup_codes WHERE email = ?', [email]);
     await announceJoinRequest(user, company);
@@ -154,10 +153,10 @@ router.post('/invite', rateLimit({ windowMs: 60_000, max: 20 }), async (req, res
   if (pwErr) return res.status(400).json({ error: pwErr });
   const changed = await db.get(
     'UPDATE users SET password_hash = ?, invited_at = NULL WHERE id = ? AND password_hash = ? RETURNING id',
-    [await bcrypt.hash(String(req.body.password), 10), user.id, user.password_hash]
+    [await hashPassword(req.body.password), user.id, user.password_hash]
   );
   if (!changed) return res.status(410).json(EXPIRED);
-  res.json({ token: signToken(user), user: await getProfile(user.id) });
+  sendSession(req, res, { token: signToken(user), user: await getProfile(user.id) });
 });
 
 export default router;

@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import db, { tx, ensureDefaultSettings, isUniqueViolation } from '../db.js';
-import { signToken, signPurpose, verifyPurpose, signData, verifyData, requireAuth, rateLimit, isProtectedDemoAccount, TWO_STEP_REQUIRED_SQL } from '../auth.js';
+import {
+  signToken, signPurpose, verifyPurpose, signData, verifyData, requireAuth, rateLimit, isProtectedDemoAccount, TWO_STEP_REQUIRED_SQL,
+  SECRET, hashPassword, checkPassword, needsRehash, sendSession, clearSession, deviceOf, upgradeToCookie, isWebClient,
+} from '../auth.js';
 import { newSecret, otpauthUri, totpStep, sealSecret, openSecret, newBackupCodes, hashBackup, isBackupShape } from '../twoFactor.js';
 import { cleanEmail, EMAIL_RE as EMAIL, mailer, sendMail, simpleEmail } from '../mail.js';
 import { isValidTimeZone, logoError } from '../utils.js';
@@ -39,12 +41,17 @@ const loginPerAddress = rateLimit({ windowMs: 60_000, max: 300 });
 router.post('/login', loginPerAddress, loginPerAccount, async (req, res) => {
   const { email, password } = req.body || {};
   const user = await db.get('SELECT * FROM users WHERE email = ?', [cleanEmail(email)]);
-  if (!user || !(await bcrypt.compare(String(password || ''), user.password_hash))) {
+  if (!(await checkPassword(user, password))) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
   if (user.status === 'pending') return res.status(403).json({ error: 'Your request to join is waiting for HR approval. You can sign in once they approve it.' });
   if (user.status !== 'active') return res.status(403).json({ error: 'Account is inactive' });
-  await signIn(res, user, req.body?.device);
+  // Older, weaker hashes are upgraded now that the password is known (the session is unaffected).
+  if (needsRehash(user.password_hash)) {
+    await db.run('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?', [await hashPassword(password), user.id, user.password_hash])
+      .catch((err) => console.error('password rehash failed', user.id, err.message));
+  }
+  await signIn(req, res, user, deviceOf(req));
 });
 
 /* ---------- Two-step sign-in: after the password (or Google), a code from an authenticator app or by email ---------- */
@@ -52,7 +59,7 @@ const CODE_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_WRONG_CODES = 5; // then the second step locks for LOCK_MINUTES
 const LOCK_MINUTES = 15;
-const hashCode = (userId, code) => crypto.createHash('sha256').update(`${process.env.JWT_SECRET || 'crewline-dev-secret'}|${userId}|${code}`).digest('hex');
+const hashCode = (userId, code) => crypto.createHash('sha256').update(`${SECRET}|${userId}|${code}`).digest('hex');
 const maskEmail = (email) => email.replace(/^(.{2})[^@]*(@.*)$/, (_, a, b) => `${a}•••${b}`);
 const methodOf = (user) => (user.two_step_method === 'app' && user.totp_secret ? 'app' : 'email');
 
@@ -118,7 +125,7 @@ async function checkSecondStep(user, code) {
  * Finishes a first step (password or Google): a session, or the second step when the person has two-step on and
  * this device wasn't remembered. Email users get their code now; app users open their authenticator.
  */
-export async function signIn(res, user, device) {
+export async function signIn(req, res, user, device) {
   if (user.two_step && verifyPurpose(device, 'device') !== user.id) {
     const method = methodOf(user);
     if (method === 'email') {
@@ -131,7 +138,9 @@ export async function signIn(res, user, device) {
     }
     return res.json({ twoStep: true, method, ticket: signPurpose('login', user.id, '10m'), email: maskEmail(user.email) });
   }
-  res.json({ token: signToken(user), user: await getProfile(user.id) });
+  // A pass the website still kept in its storage moves into the cookie (sendSession sets it and leaves it out of the reply).
+  const carry = isWebClient(req) && req.body?.device && verifyPurpose(req.body.device, 'device') === user.id ? { device: req.body.device } : {};
+  sendSession(req, res, { token: signToken(user), user: await getProfile(user.id), ...carry });
 }
 
 router.post('/login/verify', rateLimit({ windowMs: 60_000, max: 20 }), async (req, res) => {
@@ -151,7 +160,7 @@ router.post('/login/verify', rateLimit({ windowMs: 60_000, max: 20 }), async (re
     return res.status(400).json({ error: methodOf(user) === 'app' ? 'That code is wrong. Use the newest code from your authenticator app.' : 'That code is wrong or has expired' });
   }
   await db.run('UPDATE users SET two_step_fails = 0, two_step_locked_until = NULL WHERE id = ?', [user.id]);
-  res.json({
+  sendSession(req, res, {
     token: signToken(user), user: await getProfile(user.id),
     ...(req.body?.remember && { device: signPurpose('device', user.id, '30d') }),
   });
@@ -191,7 +200,7 @@ router.post('/two-step/start', requireAuth, rateLimit({ windowMs: 60_000, max: 3
   }
   res.json({ email: maskEmail(req.user.email) });
 });
-router.post('/two-step/enable', requireAuth, async (req, res) => {
+router.post('/two-step/enable', requireAuth, rateLimit({ windowMs: 60_000, max: 10, key: (req) => req.user.id }), async (req, res) => {
   if (isDemoLogin(req)) return res.status(403).json(DEMO_TWO_STEP);
   if (!(await checkCode(req.user.id, 'enable', req.body?.code))) return res.status(400).json({ error: 'That code is wrong or has expired' });
   await db.run(
@@ -199,7 +208,7 @@ router.post('/two-step/enable', requireAuth, async (req, res) => {
        two_step_fails = 0, two_step_locked_until = NULL WHERE id = ?`,
     [req.user.id]
   );
-  res.json({ ok: true, device: signPurpose('device', req.user.id, '30d') });
+  sendSession(req, res, { ok: true, device: signPurpose('device', req.user.id, '30d') });
 });
 
 // Authenticator app: a new secret (shown as a QR code), saved only once a code from the app matches.
@@ -223,7 +232,7 @@ router.post('/two-step/app/enable', requireAuth, rateLimit({ windowMs: 60_000, m
     [sealSecret(setup.secret), step, hashes, req.user.id]
   );
   await db.run('DELETE FROM login_codes WHERE user_id = ?', [req.user.id]);
-  res.json({ ok: true, codes, device: signPurpose('device', req.user.id, '30d') });
+  sendSession(req, res, { ok: true, codes, device: signPurpose('device', req.user.id, '30d') });
 });
 
 // New backup codes (the old ones stop working), confirmed with a code from the app.
@@ -237,10 +246,10 @@ router.post('/two-step/backup-codes', requireAuth, rateLimit({ windowMs: 60_000,
 });
 
 // Off: with the password, or (for app users, e.g. people who only use Google) a code from the app.
-router.post('/two-step/disable', requireAuth, async (req, res) => {
+router.post('/two-step/disable', requireAuth, rateLimit({ windowMs: 60_000, max: 5, key: (req) => req.user.id }), async (req, res) => {
   if (req.user.two_step_required) return res.status(403).json({ error: 'Your company requires two-step sign-in, so it stays on. You can switch method instead.' });
   const row = await db.get('SELECT id, password_hash, two_step_method, totp_secret FROM users WHERE id = ?', [req.user.id]);
-  const byPassword = req.body?.password && await bcrypt.compare(String(req.body.password), row.password_hash);
+  const byPassword = req.body?.password && await checkPassword(row, req.body.password);
   const byCode = !byPassword && req.body?.code && methodOf(row) === 'app' && await checkAppCode(row, req.body.code);
   if (!byPassword && !byCode) return res.status(400).json({ error: req.body?.code ? 'That code is wrong' : 'Password is incorrect' });
   await db.run(
@@ -259,7 +268,7 @@ const REGISTER_CODE_MINUTES = 10;
 // Stored in signup_codes under "register:<email>", so it never mixes with a staff sign-up code for the same address.
 const registerKey = (email) => `register:${email}`;
 const registerHash = (email, code) =>
-  crypto.createHash('sha256').update(`${process.env.JWT_SECRET || 'crewline-dev-secret'}|register|${email}|${code}`).digest('hex');
+  crypto.createHash('sha256').update(`${SECRET}|register|${email}|${code}`).digest('hex');
 
 /** The register form, checked the same way at both steps; returns the clean values or an error. */
 function registerInput(body = {}) {
@@ -329,13 +338,13 @@ router.post('/register', rateLimit({ windowMs: 60_000, max: 10 }), async (req, r
       const { id } = await t.get(
         `INSERT INTO users (company_id, emp_code, name, email, password_hash, role, designation, joined_on)
          VALUES (?, 'EMP001', ?, ?, ?, 'admin', 'Administrator', CURRENT_DATE) RETURNING id`,
-        [companyId, v.name, v.email, await bcrypt.hash(v.password, 10)]
+        [companyId, v.name, v.email, await hashPassword(v.password)]
       );
       await t.run('DELETE FROM signup_codes WHERE email = ?', [registerKey(v.email)]);
       return id;
     });
     const profile = await getProfile(userId);
-    res.status(201).json({ token: signToken(profile), user: profile });
+    sendSession(req, res, { token: signToken(profile), user: profile }, 201);
   } catch (err) {
     if (isUniqueViolation(err)) return res.status(409).json(EXISTS);
     throw err;
@@ -343,10 +352,17 @@ router.post('/register', rateLimit({ windowMs: 60_000, max: 10 }), async (req, r
 });
 
 router.get('/me', requireAuth, async (req, res) => {
+  upgradeToCookie(req, res); // an open tab from before the session cookie moves over without signing in again
   res.json(await getProfile(req.user.id));
 });
 
-router.post('/change-password', requireAuth, async (req, res) => {
+/** Signs the website out (its session cookie can't be removed by page scripts). */
+router.post('/logout', (req, res) => {
+  clearSession(res);
+  res.json({ ok: true });
+});
+
+router.post('/change-password', requireAuth, rateLimit({ windowMs: 60_000, max: 5, key: (req) => req.user.id }), async (req, res) => {
   if (isProtectedDemoAccount(req.user.is_demo, req.user.email)) {
     return res.status(403).json({ error: 'Demo account passwords are fixed so everyone can sign in. Register your own company to change it.' });
   }
@@ -354,16 +370,16 @@ router.post('/change-password', requireAuth, async (req, res) => {
   const row = await db.get('SELECT password_hash, token_version FROM users WHERE id = ?', [req.user.id]);
   // People who joined with Google never had a password, so they can set one without a current password.
   const googleOnly = String(row.password_hash).startsWith('!google-only:');
-  if (!googleOnly && !(await bcrypt.compare(String(current || ''), row.password_hash))) {
+  if (!googleOnly && !(await checkPassword(row, current))) {
     return res.status(400).json({ error: 'Current password is incorrect' });
   }
   if (!next || String(next).length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
   // Other sessions end; this one gets a fresh token below.
   const updated = await db.get(
     'UPDATE users SET password_hash = ?, invited_at = NULL, token_version = token_version + 1 WHERE id = ? RETURNING id, company_id, role, token_version',
-    [await bcrypt.hash(String(next), 10), req.user.id]
+    [await hashPassword(next), req.user.id]
   );
-  res.json({ ok: true, token: signToken(updated) });
+  sendSession(req, res, { ok: true, token: signToken(updated) });
 });
 
 export default router;

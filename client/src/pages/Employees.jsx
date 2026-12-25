@@ -94,7 +94,7 @@ function EmployeeForm({ initial, departments, geofences, onClose, onSaved }) {
         )}
         {!editing && !invite && (
           <Field label="Password">
-            <PasswordInput value={form.password} onChange={set('password')} placeholder="Default: welcome123" />
+            <PasswordInput value={form.password} onChange={set('password')} placeholder="At least 8 characters" />
           </Field>
         )}
       </div>
